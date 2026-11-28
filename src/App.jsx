@@ -1532,8 +1532,8 @@ const nombreMesReporte = mesGenerado
     }
 
     const telefonoLimpio = formulario.telefono.trim()
-    const clienteExistente = clientes.find(cliente =>
-      cliente.telefono === telefonoLimpio &&
+    const clienteExistente = clientesDirectorio.find(cliente =>
+      cliente.telefono?.trim() === telefonoLimpio &&
       cliente.id !== clienteEditando
     )
 
@@ -1835,6 +1835,14 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
   }
 
   function cambiarEstadoCliente(cliente) {
+    const titular = cliente.archivado && clientesDirectorio.find(actual =>
+      cliente.telefono?.trim() && actual.telefono?.trim() === cliente.telefono.trim())
+    if (titular) {
+      setAviso({ tipo: 'fecha', titulo: 'El teléfono está en uso',
+        mensaje: `El teléfono de esta ficha quedó registrado a nombre de ${titular.nombre}. Cambia el número en esa ficha antes de reactivar la anterior.` })
+      return
+    }
+
     setClientes(actuales =>
       actuales.map(actual =>
         actual.id === cliente.id
@@ -4179,7 +4187,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                 <h2 id="modal-title">{aviso.archivar ? '¿Archivar este cliente?' : '¿Eliminar este cliente?'}</h2>
                 <p className="modal-description">
                   {aviso.archivar
-                    ? 'Saldrá del directorio. Sus pagos y recibos seguirán guardados. Puedes reactivarlo en Membresías → Inactivas.'
+                    ? 'Saldrá del directorio y podrás usar su número en otra inscripción. Sus pagos y recibos seguirán guardados. Encuentra la ficha en Membresías → Inactivas.'
                     : 'Estás a punto de eliminar este registro. Esta acción no se puede deshacer.'}
                 </p>
                 <div className="modal-client-info">

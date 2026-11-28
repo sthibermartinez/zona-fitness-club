@@ -5944,6 +5944,15 @@ td small { display: block; margin-top: 5px; color: #999; font-size: 10px; }
   }
 }
 
+.dark-mode .membership-history {
+  background: #202020;
+  border-color: #383838;
+}
+
+.dark-mode .membership-history h4 svg {
+  color: #f5c400;
+}
+
 .main > .cloud-error {
   margin: 0 0 18px;
   border: 1px solid #efc6bd;
