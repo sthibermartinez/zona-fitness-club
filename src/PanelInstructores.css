@@ -433,6 +433,36 @@
   margin-top: 18px;
 }
 
+.pi-recepcion {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.pi-recepcion label:not(:has(input[type="checkbox"])) {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 420px);
+}
+
+.pi-recepcion .pi-buscador {
+  padding: 10px 12px;
+  font-size: inherit;
+}
+
+.pi-recepcion select {
+  padding: 10px 12px;
+  background: var(--pi-fondo);
+  color: inherit;
+  border: 1px solid var(--pi-borde);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.pi-recepcion p {
+  margin: 0;
+}
+
 .pi-titulo-cliente {
   font-size: 28px;
   margin: 4px 0 0;

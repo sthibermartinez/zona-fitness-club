@@ -1075,7 +1075,9 @@ useEffect(() => {
           return { ...remoto, nombre: cliente.nombre, telefono: cliente.telefono,
             recordatoriosEnviados: cliente.recordatoriosEnviados }
         })
-        return cambio ? siguientes : actuales
+        const altas = directorio.clientes.filter(cliente => !actuales.some(actual => String(actual.id) === String(cliente.id))
+          && obtenerHistorial(cliente).some(registro => registro.ventaId && registro.modalidad === 'Inscripción inicial'))
+        return cambio || altas.length ? [...siguientes, ...altas] : actuales
       })
     }
     actualizarRecepcion()
@@ -2181,7 +2183,8 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   <div><strong>{cliente.nombre}</strong><p>Efectivo · Q{Number(registro.precio).toFixed(2)} · {new Date(registro.cobradoEn).toLocaleString('es-GT', { timeZone: 'America/Guatemala' })}</p></div>
                   <button type="button" className="cancel-button" onClick={() => {
                     setErrorRecibo('')
-                    setAviso({ tipo: 'renovacionExitosa', cliente, registro, esConsultaRecibo: true })
+                    setAviso({ tipo: 'renovacionExitosa', cliente, registro, esConsultaRecibo: true,
+                      esNuevoCliente: registro.modalidad === 'Inscripción inicial' })
                   }}>Ver y enviar recibo</button>
                 </div>
               })}
@@ -2757,7 +2760,8 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                                                 <small>{registro.modalidad || 'Membresía'}</small>
                                                 {(registro.tipo === tipoPaqueteNavidad || registro.ventaId) && registro.numeroRecibo && (
                                                   <button type="button" className="cancel-button"
-                                                    onClick={() => { setErrorRecibo(''); setAviso({ tipo: 'renovacionExitosa', cliente, registro, esConsultaRecibo: true }) }}>
+                                                    onClick={() => { setErrorRecibo(''); setAviso({ tipo: 'renovacionExitosa', cliente, registro, esConsultaRecibo: true,
+                      esNuevoCliente: registro.modalidad === 'Inscripción inicial' }) }}>
                                                     Ver recibo
                                                   </button>
                                                 )}

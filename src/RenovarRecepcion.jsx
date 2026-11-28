@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
-import { avisarVentaRegistrada } from './CajaTurno'
+import { avisarVentaRegistrada, nombreVisitanteValido } from './CajaTurno'
 
 const fecha = valor => valor.split('-').reverse().join('/')
 const moneda = valor => `Q${Number(valor).toFixed(2)}`
 
-export default function RenovarRecepcion({ cliente, turno, operador, onCobro }) {
+export default function RenovarRecepcion({ cliente, turno, operador, onCobro, nombreInicial = '' }) {
+  const alta = !cliente
+  const clienteId = cliente?.id ?? null
+  const [nombre, setNombre] = useState(nombreInicial)
+  const [telefono, setTelefono] = useState('')
+  const nombreLimpio = nombre.trim().replace(/\s+/g, ' ')
+  const datosValidos = !alta || (nombreVisitanteValido.test(nombreLimpio) && /^[0-9]{8}$/.test(telefono))
   const [abierto, setAbierto] = useState(false)
   const [tipo, setTipo] = useState('Mensual')
   const [promocion, setPromocion] = useState(false)
   const [previa, setPrevia] = useState(null)
   const [error, setError] = useState('')
   const [confirmando, setConfirmando] = useState(false)
-  const clave = `zfc-renovacion:${operador}:${cliente.id}`
+  const clave = `zfc-renovacion:${operador}:${clienteId ?? 'alta'}`
   const [pendiente, setPendiente] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem(clave)) } catch { return null }
   })
@@ -23,19 +29,28 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro }) 
     let activo = true
     setPrevia(null)
     setError('')
-    supabase.rpc('renovar_en_recepcion', { p_cliente: String(cliente.id), p_tipo: tipo, p_promocion: promocion })
-      .then(({ data, error }) => {
+    if (!datosValidos) return
+    const temporizador = setTimeout(() => {
+      supabase.rpc('renovar_en_recepcion', {
+        p_cliente: clienteId === null ? null : String(clienteId), p_tipo: tipo, p_promocion: promocion,
+        ...(alta && { p_nombre: nombreLimpio, p_telefono: telefono })
+      }).then(({ data, error }) => {
         if (!activo) return
-        if (error) setError(error.message)
-        else setPrevia(data)
+        if (error) {
+          setError(error.code === 'PGRST202' ? 'Hace falta aplicar la actualización de recepción en Supabase.' : error.message)
+        } else {
+          setPrevia(data)
+        }
       })
-    return () => { activo = false }
-  }, [abierto, cliente.id, tipo, promocion, pendiente])
+    }, alta ? 300 : 0)
+    return () => { activo = false; clearTimeout(temporizador) }
+  }, [abierto, alta, clienteId, datosValidos, nombreLimpio, telefono, tipo, promocion, pendiente])
 
   async function cobrar() {
-    if (ocupado.current || (!pendiente && (!previa || !turno))) return
-    const datos = pendiente || { p_operacion: crypto.randomUUID(), p_cliente: String(cliente.id), p_tipo: tipo,
-      p_promocion: promocion, p_turno: turno, p_previa: previa }
+    if (ocupado.current || (!pendiente && (!previa || !turno || !datosValidos))) return
+    const datos = pendiente || { p_operacion: crypto.randomUUID(), p_cliente: clienteId === null ? null : String(clienteId), p_tipo: tipo,
+      p_promocion: promocion, p_turno: turno, p_previa: previa,
+      ...(alta && { p_nombre: nombreLimpio, p_telefono: telefono }) }
     try { sessionStorage.setItem(clave, JSON.stringify(datos)) } catch {
       setError('Habilita el almacenamiento de esta pestaña para poder confirmar el cobro.')
       return
@@ -50,8 +65,9 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro }) 
         if (error.code === 'P0001' || error.code === 'PGRST202') {
           sessionStorage.removeItem(clave)
           setPendiente(null)
+          setPrevia(null)
           setAbierto(false)
-          setError(error.message)
+          setError(error.code === 'PGRST202' ? 'Hace falta aplicar la actualización de recepción en Supabase.' : error.message)
           return
         }
         throw error
@@ -70,23 +86,38 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro }) 
   }
 
   const cotizacion = pendiente?.p_previa || previa
-  return <div className="pi-verificacion">
+  return <div className="pi-verificacion pi-recepcion">
     {!abierto && !pendiente ? <button type="button" className="pi-boton pi-boton-primario"
-      onClick={() => setAbierto(true)}>Renovar membresía</button> : <>
+      onClick={() => { if (alta) setNombre(nombreInicial); setAbierto(true) }}>{alta ? 'Inscribir cliente nuevo' : 'Renovar membresía'}</button> : <>
       {!pendiente && <>
-        <label>Plan <select value={tipo} onChange={e => { setTipo(e.target.value); setPromocion(false) }}>
+        {alta && <>
+          <label>Nombre y dos apellidos
+            <input className="pi-buscador" value={nombre} maxLength={120} autoComplete="off"
+              onChange={e => {
+                setPrevia(null)
+                setNombre(e.target.value.replace(/(^|[^\p{L}\p{M}\p{N}])(\p{L})/gu,
+                  (_, separador, inicial) => separador + inicial.toLocaleUpperCase('es-GT')))
+              }} />
+          </label>
+          <label>Teléfono de 8 dígitos
+            <input className="pi-buscador" value={telefono} inputMode="numeric" autoComplete="off" maxLength={8}
+              onChange={e => { setPrevia(null); setTelefono(e.target.value.replace(/[^0-9]/g, '')) }} />
+          </label>
+        </>}
+        <label>Plan <select value={tipo} onChange={e => { setPrevia(null); setTipo(e.target.value); setPromocion(false) }}>
           <option>Mensual</option><option>Quincenal</option>
         </select></label>
         {tipo === 'Mensual' && (previa?.navidadDisponible || promocion) &&
-          <label><input type="checkbox" checked={promocion} onChange={e => setPromocion(e.target.checked)} /> Promoción navideña</label>}
+          <label><input type="checkbox" checked={promocion} onChange={e => { setPrevia(null); setPromocion(e.target.checked) }} /> Promoción navideña</label>}
       </>}
       {cotizacion && <>
+        {cotizacion.cuotaInscripcion > 0 && <p>Inscripción · {moneda(cotizacion.cuotaInscripcion)}</p>}
         <p>Pago en efectivo · <strong>{moneda(cotizacion.precio)}</strong></p>
         <p>Fecha del pago · {fecha(cotizacion.fechaPago)}</p>
         <p>Vigencia · {fecha(cotizacion.fechaInicio)} al {fecha(cotizacion.fechaFin)}</p>
       </>}
-      <button type="button" className="pi-boton pi-boton-primario" disabled={confirmando || (!pendiente && (!previa || !turno))}
-        onClick={cobrar}>{confirmando ? 'Confirmando…' : pendiente ? 'Reintentar cobro' : 'Confirmar pago en efectivo'}</button>
+      <button type="button" className="pi-boton pi-boton-primario" disabled={confirmando || (!pendiente && (!previa || !turno || !datosValidos))}
+        onClick={cobrar}>{confirmando ? 'Confirmando…' : pendiente ? 'Reintentar cobro' : alta ? 'Inscribir y confirmar pago' : 'Confirmar pago en efectivo'}</button>
       {!pendiente && <button type="button" className="pi-boton pi-boton-secundario" onClick={() => setAbierto(false)}>Cancelar</button>}
     </>}
     {error && <p className="pi-error" role="alert">{error}</p>}

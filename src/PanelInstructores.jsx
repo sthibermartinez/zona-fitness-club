@@ -501,6 +501,15 @@ useEffect(() => {
               <p className="pi-texto">No se encontraron clientes con ese dato.</p>
             )}
 
+            {!seleccionado && <RenovarRecepcion turno={turno.turno_id} operador={perfil.id}
+              nombreInicial={!buscando && resultados.length === 0 && /\p{L}/u.test(busqueda) ? busqueda.trim() : ''}
+              onCobro={registro => {
+                setSeleccionado({ id: registro.clienteId, nombre: registro.nombreCliente, telefono: registro.telefonoCliente,
+                  activo: true, vigente: true, vencimiento: registro.fechaFin })
+                setMensajeExito('Cliente inscrito y pago registrado. El recibo quedó pendiente en Administración.')
+                consultarTurno()
+              }} />}
+
             {!seleccionado && resultados.length > 0 && (
               <ul className="pi-lista">
                 {resultados.map(cliente => {
