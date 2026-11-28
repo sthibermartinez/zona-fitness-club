@@ -87,7 +87,7 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, no
 
   const cotizacion = pendiente?.p_previa || previa
   return <div className="pi-verificacion pi-recepcion">
-    {!abierto && !pendiente ? <button type="button" className={`pi-boton pi-boton-primario${alta ? ' pi-inscribir-cliente' : ''}`}
+    {!abierto && !pendiente ? <button type="button" className="pi-boton pi-boton-primario"
       onClick={() => { if (alta) setNombre(nombreInicial); setAbierto(true) }}>{alta ? 'Inscribir cliente nuevo' : 'Renovar membresía'}</button> : <>
       {!pendiente && <>
         {alta && <>

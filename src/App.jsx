@@ -837,7 +837,9 @@ useEffect(() => {
 
     if (error) {
       console.error('Error guardando datos:', error)
-      setErrorDatos('No se pudieron guardar los cambios. Revisa tu conexión a internet.')
+      setErrorDatos(error.code === 'P0001' ? error.message
+        : !navigator.onLine ? 'Sin conexión. Vuelve a intentarlo cuando recuperes la conexión.'
+        : 'No se pudieron guardar los cambios. Intenta de nuevo.')
     } else {
       setErrorDatos('')
     }
@@ -980,7 +982,8 @@ useEffect(() => {
     setAvisoVentas('Producto eliminado de la lista de ventas.')
   }
 
-  const clientesFiltrados = clientes.filter(cliente =>
+  const clientesDirectorio = clientes.filter(cliente => !cliente.archivado)
+  const clientesFiltrados = clientesDirectorio.filter(cliente =>
     `${cliente.nombre} ${cliente.telefono}`.toLowerCase().includes(busqueda.toLowerCase())
   )
 
@@ -1031,6 +1034,7 @@ useEffect(() => {
   )
 
   const membresiasFiltradas = clientes.filter(cliente => {
+    if (cliente.archivado && filtroMembresias !== 'Inactivas') return false
     const coincideBusqueda = `${cliente.nombre} ${cliente.telefono}`
       .toLowerCase().includes(busqueda.toLowerCase())
 
@@ -1834,7 +1838,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
     setClientes(actuales =>
       actuales.map(actual =>
         actual.id === cliente.id
-          ? { ...actual, activo: actual.activo === false }
+          ? { ...actual, activo: actual.activo === false, archivado: false }
           : actual
       )
     )
@@ -1913,7 +1917,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
   }
 
   function solicitarEliminar(cliente) {
-    setAviso({ tipo: 'eliminar', cliente })
+    setAviso({ tipo: 'eliminar', cliente, archivar: obtenerHistorial(cliente).some(registro => registro.ventaId) })
   }
 
   function solicitarEliminarPromocion(promo) {
@@ -1924,9 +1928,12 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
     if (!aviso) return
 
     if (aviso.tipo === 'eliminar' && aviso.cliente) {
-      setClientes(actuales =>
-        actuales.filter(cliente => cliente.id !== aviso.cliente.id)
-      )
+      setClientes(actuales => actuales.flatMap(cliente => {
+        if (cliente.id !== aviso.cliente.id) return [cliente]
+        return obtenerHistorial(cliente).some(registro => registro.ventaId)
+          ? [{ ...cliente, activo: false, archivado: true }]
+          : []
+      }))
       setClienteExpandido(null)
     }
 
@@ -1958,6 +1965,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
   }
 
   function estadoMembresia(cliente) {
+    if (cliente.archivado) return 'Archivado'
     if (cliente.activo === false) return 'Inactivo'
     if (cliente.tipo === tipoPaqueteNavidad && cliente.fechaInicio > obtenerFecha() &&
         (!cliente.vigenciaAnteriorHasta || cliente.vigenciaAnteriorHasta < obtenerFecha())) return 'Programada'
@@ -2096,11 +2104,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
     </div>
   </div>
 )}
-{errorDatos && (
-  <div className="cloud-error">
-    {errorDatos}
-  </div>
-)}      <aside className={`sidebar ${menuMovilAbierto ? 'sidebar-open' : ''}`}>
+      <aside className={`sidebar ${menuMovilAbierto ? 'sidebar-open' : ''}`}>
         <div className="brand">
           <h2>ZONA FITNESS CLUB</h2>
           <small>Donde empieza tu cambio</small>
@@ -2168,27 +2172,40 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
   </div>
 </header>
 
+        {errorDatos && <div className="cloud-error" role="alert">{errorDatos}</div>}
+
         {/* INICIO */}
         {seccion === 'Inicio' && (
           <>
-            <div className="content-card">
-              <h3>Recibos pendientes por enviar</h3>
+            <section className="content-card recepcion-recibos" aria-labelledby="titulo-recibos-recepcion">
+              <h3 id="titulo-recibos-recepcion">Recibos pendientes por enviar</h3>
               {errorRecibosRecepcion && <p role="alert">{errorRecibosRecepcion}</p>}
               {!errorRecibosRecepcion && recibosRecepcion.length === 0 && <p>No hay recibos pendientes.</p>}
-              {recibosRecepcion.map(({ id, cliente_id, registro }) => {
-                const cliente = clientes.find(item => String(item.id) === cliente_id) || {
-                  nombre: registro.nombreCliente, telefono: registro.telefonoCliente
-                }
-                return <div className="reminder-item" key={id}>
-                  <div><strong>{cliente.nombre}</strong><p>Efectivo · Q{Number(registro.precio).toFixed(2)} · {new Date(registro.cobradoEn).toLocaleString('es-GT', { timeZone: 'America/Guatemala' })}</p></div>
-                  <button type="button" className="cancel-button" onClick={() => {
-                    setErrorRecibo('')
-                    setAviso({ tipo: 'renovacionExitosa', cliente, registro, esConsultaRecibo: true,
-                      esNuevoCliente: registro.modalidad === 'Inscripción inicial' })
-                  }}>Ver y enviar recibo</button>
-                </div>
-              })}
-            </div>
+              {recibosRecepcion.length > 0 && <ul className="recepcion-recibos-lista">
+                {recibosRecepcion.map(({ id, cliente_id, registro }) => {
+                  const cliente = clientes.find(item => String(item.id) === cliente_id) || {
+                    nombre: registro.nombreCliente, telefono: registro.telefonoCliente
+                  }
+                  return <li className="recepcion-recibo" key={id}>
+                    <div className="recepcion-recibo-cliente">
+                      <strong>{cliente.nombre}</strong>
+                      <time dateTime={registro.cobradoEn}>{new Date(registro.cobradoEn).toLocaleString('es-GT', {
+                        dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Guatemala'
+                      })}</time>
+                    </div>
+                    <div className="recepcion-recibo-importe">
+                      <strong>Q{Number(registro.precio).toFixed(2)}</strong>
+                      <span>{registro.metodoPago || 'Efectivo'}</span>
+                    </div>
+                    <button type="button" className="primary-button" onClick={() => {
+                      setErrorRecibo('')
+                      setAviso({ tipo: 'renovacionExitosa', cliente, registro, esConsultaRecibo: true,
+                        esNuevoCliente: registro.modalidad === 'Inscripción inicial' })
+                    }}><MessageCircle size={16} /> Ver y enviar recibo</button>
+                  </li>
+                })}
+              </ul>}
+            </section>
 
             <div className="welcome">
               <div>
@@ -2259,7 +2276,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
             <div className="stats">
               <div className="stat-card">
                 <p>CLIENTES REGISTRADOS</p>
-                <h2>{clientes.length}</h2>
+                <h2>{clientesDirectorio.length}</h2>
                 <small>Total de clientes</small>
               </div>
 
@@ -2548,7 +2565,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                                     className="promo-delete-expanded"
                                     onClick={() => solicitarEliminar(cliente)}
                                   >
-                                    <Trash2 size={16} /> Eliminar
+                                    <Trash2 size={16} /> {obtenerHistorial(cliente).some(registro => registro.ventaId) ? 'Archivar' : 'Eliminar'}
                                   </button>
 
                                   <button
@@ -2570,7 +2587,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
                 {clientesFiltrados.length === 0 && (
                   <p className="empty">
-                    {clientes.length === 0 ? 'Todavía no hay clientes registrados.' : 'No se encontraron clientes.'}
+                    {clientesDirectorio.length === 0 ? 'Todavía no hay clientes en el directorio.' : 'No se encontraron clientes.'}
                   </p>
                 )}
               </div>
@@ -2699,13 +2716,13 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                               <td colSpan="6">
                                 <div className="membership-expanded-content">
                                   <div className="promo-expanded-actions">
-                                    <button
+                                    {!cliente.archivado && <button
                                       type="button"
                                       className="promo-edit-expanded"
                                       onClick={() => abrirRenovacion(cliente)}
                                     >
                                       <RefreshCw size={16} /> Renovar membresía
-                                    </button>
+                                    </button>}
 
                                     {cliente.activo === false ? (
                                       <button
@@ -4159,9 +4176,11 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
             {aviso.tipo === 'eliminar' && (
               <>
-                <h2 id="modal-title">¿Eliminar este cliente?</h2>
+                <h2 id="modal-title">{aviso.archivar ? '¿Archivar este cliente?' : '¿Eliminar este cliente?'}</h2>
                 <p className="modal-description">
-                  Estás a punto de eliminar este registro. Esta acción no se puede deshacer.
+                  {aviso.archivar
+                    ? 'Saldrá del directorio. Sus pagos y recibos seguirán guardados. Puedes reactivarlo en Membresías → Inactivas.'
+                    : 'Estás a punto de eliminar este registro. Esta acción no se puede deshacer.'}
                 </p>
                 <div className="modal-client-info">
                   <span>CLIENTE SELECCIONADO</span>
@@ -4171,7 +4190,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                 <div className="modal-actions">
                   <button className="modal-cancel-button" onClick={cerrarAviso}>Cancelar</button>
                   <button className="modal-delete-button" onClick={confirmarEliminar}>
-                    <Trash2 size={16} /> Sí, eliminar
+                    <Trash2 size={16} /> {aviso.archivar ? 'Sí, archivar' : 'Sí, eliminar'}
                   </button>
                 </div>
               </>
