@@ -8,6 +8,78 @@ const FORMULARIO_VACIO = { usuario: '', contrasena: '', nombre: '', telefono: ''
 
 const AYUDA_USUARIO = 'De 3 a 32 caracteres. Empieza con una letra. Usa letras sin tilde, números y, entre ellos, punto, guion o guion bajo.'
 
+const ID_INSTRUCTOR_PRUEBA = '3594bfe9-22e6-4710-8532-af2df99a81e3'
+const REGISTROS_DE_PRUEBA = [
+  ['ventas', 'Ventas'], ['asistencias', 'Asistencias'], ['mediciones', 'Mediciones'],
+  ['cierres', 'Cierres de caja'], ['turnos', 'Turnos exclusivos de prueba']
+]
+
+function LimpiezaInstructorPrueba() {
+  const [vista, setVista] = useState(null)
+  const [confirmacion, setConfirmacion] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [resultado, setResultado] = useState(null)
+  const [error, setError] = useState('')
+  const total = vista ? REGISTROS_DE_PRUEBA.reduce((suma, [clave]) => suma + vista[clave], 0) : 0
+
+  async function ejecutar(borrar) {
+    setOcupado(true)
+    setError('')
+    setResultado(null)
+    try {
+      const { data, error } = await supabase.rpc('limpiar_registros_instructor_prueba',
+        borrar ? { p_vista: vista.vista, p_confirmacion: confirmacion } : {})
+      if (error) throw error
+      setVista(borrar ? null : data)
+      setConfirmacion('')
+      if (borrar) setResultado(data)
+    } catch (error) {
+      setVista(null)
+      setConfirmacion('')
+      setError(error.code === 'PGRST202' ? 'Aplica el SQL de limpieza para activar esta opción.' : error.message)
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  return <section className="content-card">
+    <div className="promo-list-heading">
+      <div>
+        <h3>Registros del instructor de prueba</h3>
+        <p>Revisa qué registros se pueden eliminar antes de confirmar la limpieza.</p>
+      </div>
+      <button type="button" className="cancel-button" disabled={ocupado} onClick={() => ejecutar(false)}>
+        {ocupado && !vista ? 'Consultando…' : 'Revisar registros de prueba'}
+      </button>
+    </div>
+    {vista && <>
+      <h4>Registros que se eliminarán</h4>
+      <ul>{REGISTROS_DE_PRUEBA.map(([clave, etiqueta]) => <li key={clave}>{etiqueta} · {vista[clave]}</li>)}</ul>
+      {(vista.ventas_protegidas > 0 || vista.turnos_protegidos > 0) &&
+        <p>Se conservan {vista.ventas_protegidas} ventas vinculadas y {vista.turnos_protegidos} turnos compartidos.</p>}
+      {total > 0 ? <form onSubmit={evento => {
+        evento.preventDefault()
+        if (!ocupado && confirmacion === 'BORRAR PRUEBAS') ejecutar(true)
+      }}>
+        <div className="form-grid">
+          <label>Escribe BORRAR PRUEBAS para confirmar
+            <input value={confirmacion} onChange={evento => setConfirmacion(evento.target.value)} autoComplete="off" disabled={ocupado} />
+          </label>
+        </div>
+        <div className="modal-actions">
+          <button type="button" className="cancel-button" disabled={ocupado} onClick={() => { setVista(null); setConfirmacion('') }}>Cancelar</button>
+          <button type="submit" className="modal-delete-button" disabled={ocupado || confirmacion !== 'BORRAR PRUEBAS'}>
+            {ocupado ? 'Eliminando…' : 'Eliminar registros de prueba'}
+          </button>
+        </div>
+      </form> : <p>No hay registros de prueba que se puedan eliminar.</p>}
+    </>}
+    {resultado && <p role="status">Limpieza completada. {REGISTROS_DE_PRUEBA.filter(([clave]) => resultado[clave] > 0)
+      .map(([clave, etiqueta]) => `${etiqueta}: ${resultado[clave]}`).join(' · ')}</p>}
+    {error && <p className="empleados-mensaje empleados-mensaje-error" role="alert">{error}</p>}
+  </section>
+}
+
 function CampoUsuario({ valor, alCambiar, enFormulario = false }) {
   return (
     <label className={enFormulario ? undefined : "empleados-campo-modal"}>
@@ -234,6 +306,8 @@ function GestionEmpleados() {
       {mensaje && (
         <p className={`empleados-mensaje empleados-mensaje-${mensaje.tipo}`}>{mensaje.texto}</p>
       )}
+
+      {empleados.some(empleado => empleado.id === ID_INSTRUCTOR_PRUEBA) && <LimpiezaInstructorPrueba />}
 
       {mostrarFormulario && (
         <div className="content-card form-card">

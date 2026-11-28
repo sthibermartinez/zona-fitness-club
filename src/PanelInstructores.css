@@ -439,6 +439,10 @@
   justify-items: start;
 }
 
+.pi-inscribir-cliente {
+  border-radius: 999px;
+}
+
 .pi-recepcion label:not(:has(input[type="checkbox"])) {
   display: grid;
   gap: 6px;
