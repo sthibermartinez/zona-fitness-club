@@ -107,13 +107,23 @@ async function llamarFuncion(cuerpo) {
   const { data, error } = await supabase.functions.invoke('gestionar-empleados', { body: cuerpo })
 
   if (error) {
-    let mensaje = 'No se pudo comunicar con el servidor. Verifica que la función "gestionar-empleados" esté desplegada.'
+    const respuesta = error.context
+    let detalle
+    if (typeof respuesta?.json === 'function') {
+      detalle = await respuesta.json().catch(() => null)
+    }
 
-    try {
-      const detalle = await error.context.json()
-      if (detalle?.error) mensaje = detalle.error
-    } catch {
-      // Se conserva el mensaje general
+    let mensaje = 'El navegador no pudo conectar con el servicio de instructores. Si persiste, revisa la función gestionar-empleados en Supabase.'
+    if (typeof detalle?.error === 'string') {
+      mensaje = detalle.error
+    } else if (respuesta?.status === 404) {
+      mensaje = 'No se encontró la función gestionar-empleados en el proyecto de Supabase de esta página.'
+    } else if (respuesta?.status === 401) {
+      mensaje = 'La función no aceptó tu sesión. Cierra sesión y vuelve a entrar como administrador.'
+    } else if (respuesta?.status === 403) {
+      mensaje = 'Tu cuenta no tiene permiso para gestionar instructores.'
+    } else if (respuesta?.status) {
+      mensaje = `El servicio de instructores respondió con un error (HTTP ${respuesta.status}).`
     }
 
     throw new Error(mensaje)
