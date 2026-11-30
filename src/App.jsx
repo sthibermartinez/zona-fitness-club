@@ -52,9 +52,9 @@ function convertirNombre(texto) {
     (_, espacio, letra) => espacio + letra.toLocaleUpperCase('es-GT'))
 }
 
-function nombreClienteCompleto(nombre) {
+function nombreClienteCompleto(nombre, minimoPalabras = 3) {
   const palabras = nombre.split(' ')
-  return palabras.length >= 3 && palabras.every(palabra => /^\p{L}[\p{L}\p{M}]*([’'-]\p{L}[\p{L}\p{M}]*)*$/u.test(palabra))
+  return palabras.length >= minimoPalabras && palabras.every(palabra => /^\p{L}[\p{L}\p{M}]*([’'-]\p{L}[\p{L}\p{M}]*)*$/u.test(palabra))
 }
 
 // Poner mayúscula al inicio de cada oración
@@ -1509,13 +1509,33 @@ const nombreMesReporte = mesGenerado
   setMostrarFormulario(false)
 }
 
-  function guardarCliente(evento) {
-    evento.preventDefault()
+  function cambiarParteDelNombre(campo, entrada) {
+    const nombre = convertirNombre(entrada.value)
+    if (nombre !== entrada.value) {
+      const cursor = entrada.selectionStart
+      const posicion = cursor === null ? null : convertirNombre(entrada.value.slice(0, cursor)).length
+      entrada.value = nombre
+      if (posicion !== null) entrada.setSelectionRange(posicion, posicion)
+    }
+    setFormulario(actual => ({ ...actual, [campo]: nombre }))
+  }
 
-    const nombre = convertirNombre(formulario.nombre.trim().replace(/\s+/g, ' '))
+  function guardarCliente(confirmarSinSegundoApellido = false) {
+    const { nombre: nombreIngresado, primerApellido, segundoApellido, ...datosFormulario } = formulario
+    const limpiar = texto => convertirNombre((texto || '').trim().replace(/\s+/g, ' '))
+    const partes = [nombreIngresado, primerApellido, segundoApellido].map(limpiar)
+    const nombre = clienteEditando ? partes[0] : partes.filter(Boolean).join(' ')
     const fichaActual = clientes.find(cliente => cliente.id === clienteEditando)
-    if ((!fichaActual || formulario.nombre.trim() !== fichaActual.nombre.trim()) && !nombreClienteCompleto(nombre)) {
-      setAviso({ tipo: 'fecha', titulo: 'Completa el nombre', mensaje: 'Escribe al menos un nombre y dos apellidos.' })
+
+    if (clienteEditando) {
+      if ((!fichaActual || nombreIngresado.trim() !== fichaActual.nombre.trim()) && !nombreClienteCompleto(nombre)) {
+        setAviso({ tipo: 'fecha', titulo: 'Completa el nombre', mensaje: 'Escribe al menos un nombre y dos apellidos.' })
+        return
+      }
+    } else if (!nombreClienteCompleto(partes[0], 1) || !nombreClienteCompleto(partes[1], 1) ||
+        (partes[2] && !nombreClienteCompleto(partes[2], 1))) {
+      setAviso({ tipo: 'fecha', titulo: 'Revisa el nombre',
+        mensaje: 'Escribe el nombre y el primer apellido. Usa letras en los campos de nombre y apellidos.' })
       return
     }
 
@@ -1551,6 +1571,11 @@ const nombreMesReporte = mesGenerado
 
     if (altaNavidena && formulario.fechaInicio > obtenerFecha()) {
       setAviso({ tipo: 'fecha', titulo: 'Fecha de pago no válida', mensaje: 'Registra la fecha real en que se recibió el pago del paquete.' })
+      return
+    }
+
+    if (!clienteEditando && !partes[2] && !confirmarSinSegundoApellido) {
+      setAviso({ tipo: 'sinSegundoApellido', nombre })
       return
     }
 
@@ -1613,7 +1638,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
 
     const nuevoCliente = {
       id: Date.now(),
-      ...formulario,
+      ...datosFormulario,
       nombre,
       precio: precioFinal,
       promocion: promocionSeleccionada?.nombre || '',
@@ -2370,29 +2395,36 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                     : 'Completa los datos personales y de su membresía.'}
                 </p>
 
-                <form onSubmit={guardarCliente}>
+                <form onSubmit={evento => {
+                  evento.preventDefault()
+                  guardarCliente()
+                }}>
                   <div className="form-grid">
                     <label>
-                      Nombre y dos apellidos
+                      {clienteEditando ? 'Nombre completo' : 'Nombre(s)'}
                       <input
                         type="text"
-                        placeholder="Ej. Luis Pérez García"
+                        placeholder={clienteEditando ? 'Ej. Luis Pérez García' : 'Ej. Luis Alberto'}
                         autoCapitalize="words"
                         value={formulario.nombre}
-                        onChange={e => {
-                          const campo = e.currentTarget
-                          const nombre = convertirNombre(campo.value)
-                          if (nombre !== campo.value) {
-                            const cursor = campo.selectionStart
-                            const posicion = cursor === null ? null : convertirNombre(campo.value.slice(0, cursor)).length
-                            campo.value = nombre
-                            if (posicion !== null) campo.setSelectionRange(posicion, posicion)
-                          }
-                          setFormulario(actual => ({ ...actual, nombre }))
-                        }}
+                        onChange={e => cambiarParteDelNombre('nombre', e.currentTarget)}
                         required
                       />
                     </label>
+                    {!clienteEditando && <>
+                      <label>
+                        Primer apellido
+                        <input type="text" placeholder="Ej. Pérez" autoCapitalize="words"
+                          value={formulario.primerApellido ?? ''}
+                          onChange={e => cambiarParteDelNombre('primerApellido', e.currentTarget)} required />
+                      </label>
+                      <label>
+                        Segundo apellido (opcional)
+                        <input id="cliente-segundo-apellido" type="text" placeholder="Ej. García" autoCapitalize="words"
+                          value={formulario.segundoApellido ?? ''}
+                          onChange={e => cambiarParteDelNombre('segundoApellido', e.currentTarget)} />
+                      </label>
+                    </>}
 
                     <label>
                       Número de celular
@@ -4079,6 +4111,24 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   ? <Check size={27} />
                   : <AlertTriangle size={27} />}
             </div>
+
+            {aviso.tipo === 'sinSegundoApellido' && (
+              <>
+                <h2 id="modal-title">¿Guardar sin segundo apellido?</h2>
+                <p className="modal-description">Solo ingresaste un apellido para <strong>{aviso.nombre}</strong>.</p>
+                <div className="modal-actions">
+                  <button type="button" className="modal-cancel-button" onClick={() => {
+                    cerrarAviso()
+                    document.getElementById('cliente-segundo-apellido')?.focus()
+                  }} autoFocus>
+                    Volver y agregarlo
+                  </button>
+                  <button type="button" className="modal-primary-button" onClick={() => guardarCliente(true)}>
+                    Guardar con un apellido
+                  </button>
+                </div>
+              </>
+            )}
 
             {aviso.tipo === 'duplicado' && (
               <>
