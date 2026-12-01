@@ -552,3 +552,30 @@
     font-size: 25px;
   }
 }
+.pi-instrucciones details {
+  margin-top: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--pi-borde);
+  border-radius: 10px;
+}
+
+.pi-instrucciones summary {
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.pi-instrucciones ol,
+.pi-instrucciones p {
+  margin: 0 0 14px;
+  line-height: 1.55;
+}
+
+.pi-instrucciones ol {
+  padding-inline-start: 1.4rem;
+}
+
+.pi-instrucciones li + li {
+  margin-top: 6px;
+}

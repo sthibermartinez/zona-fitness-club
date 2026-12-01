@@ -86,9 +86,65 @@ export function PantallaAcceso({ titulo, mensaje, onReintentar }) {
   )
 }
 
+function InstruccionesInstructores() {
+  return (
+    <section className="pi-tarjeta pi-instrucciones" aria-labelledby="pi-instrucciones-titulo">
+      <h1 className="pi-titulo" id="pi-instrucciones-titulo">Instrucciones</h1>
+
+      <details open>
+        <summary>Iniciar y terminar tu turno</summary>
+        <ol>
+          <li>Entra con tu propio usuario y contraseña y abre <strong>Asistencia y caja</strong>.</li>
+          <li>El primer usuario que entra dentro del horario abre el turno. Si ya está abierto, usa ese mismo turno. Cada registro queda a nombre de quien lo hizo.</li>
+          <li>Cuando termines, pulsa <strong>Cerrar sesión</strong>. El turno sigue abierto para el equipo y cierra al terminar su horario. Si aparece cerrado antes de tiempo, avisa a Administración.</li>
+        </ol>
+        <p><strong>Horario:</strong> lunes a viernes de 5:00 a. m. a 10:00 p. m.
+          El sábado hay dos turnos, de 6:00 a. m. a 1:00 p. m. y de 1:00 p. m. a 9:00 p. m. Domingo cerrado.</p>
+      </details>
+
+      <details>
+        <summary>Registrar asistencia o cobrar una visita</summary>
+        <ol>
+          <li>Busca al cliente por nombre, apellido o teléfono. Si su membresía está <strong>Vigente</strong>, pulsa <strong>Registrar asistencia</strong>.</li>
+          <li>Si está <strong>Vencida</strong> y solo quiere entrar por el día, pulsa <strong>Pagar visita · Q15</strong>. Confirma cuando recibas el efectivo. El sistema guarda el cobro y la asistencia.</li>
+          <li>Si la persona no tiene ficha y viene de visita, pulsa <strong>Agregar visita</strong>, indica su nombre y dos apellidos y agrégala a la cuenta. Termina el cobro en caja para registrar su entrada.</li>
+        </ol>
+      </details>
+
+      <details>
+        <summary>Inscribir, renovar o reactivar una membresía</summary>
+        <ol>
+          <li>Para una inscripción, pulsa <strong>Inscribir cliente nuevo</strong> y completa el nombre y el teléfono. Si ya tiene ficha, búscala primero.</li>
+          <li>En la ficha, pulsa <strong>Renovar membresía</strong> si está vencida o <strong>Reactivar membresía</strong> si está inactiva.</li>
+          <li>Elige el plan y la promoción si corresponde. Revisa las fechas y el total, incluida la inscripción o reinscripción cuando aplique. Confirma después de recibir el efectivo.</li>
+          <li>El recibo queda pendiente para que Administración lo envíe.</li>
+        </ol>
+      </details>
+
+      <details>
+        <summary>Cobrar en caja</summary>
+        <ol>
+          <li>En <strong>Caja del turno</strong>, busca el producto y selecciónalo. Revisa la cantidad, el total y el método de pago.</li>
+          <li>Pulsa <strong>Registrar cobro</strong> y espera el mensaje de confirmación. Si aparece <strong>Reintentar cobro</strong>, usa ese botón para recuperar el mismo registro.</li>
+        </ol>
+      </details>
+
+      <details>
+        <summary>Guardar una medición</summary>
+        <ol>
+          <li>Abre <strong>Mediciones</strong>. Busca la carpeta de la persona o pulsa <strong>Agregar medición</strong> si aún no tiene una.</li>
+          <li>Completa los datos. Consulta <strong>Cómo tomar las medidas</strong> si tienes dudas.</li>
+          <li>Revisa el método de pago y pulsa <strong>Guardar y cobrar · Q35</strong>. Desde la ficha puedes compartir el resultado.</li>
+        </ol>
+      </details>
+    </section>
+  )
+}
+
 // Panel exclusivo para instructores (etapa 3: abrir y cerrar turno)
 function PanelInstructores({ perfil, SelectorOpcion, SelectorFecha }) {
   const [mostrarMediciones, setMostrarMediciones] = useState(false)
+  const [mostrarInstrucciones, setMostrarInstrucciones] = useState(false)
   const [ahora, setAhora] = useState(() => new Date())
 
 useEffect(() => {
@@ -308,14 +364,18 @@ useEffect(() => {
 
       <main className="pi-contenido">
         <nav className="pi-navegacion" aria-label="Panel del instructor">
-          <button type="button" aria-pressed={!mostrarMediciones}
-            className={`pi-boton ${mostrarMediciones ? 'pi-boton-secundario' : 'pi-boton-primario'}`}
-            onClick={() => setMostrarMediciones(false)}>Asistencia y caja</button>
-          <button type="button" aria-pressed={mostrarMediciones}
-            className={`pi-boton ${mostrarMediciones ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
-            onClick={() => setMostrarMediciones(true)}>Mediciones</button>
+          <button type="button" aria-pressed={!mostrarMediciones && !mostrarInstrucciones}
+            className={`pi-boton ${!mostrarMediciones && !mostrarInstrucciones ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
+            onClick={() => { setMostrarMediciones(false); setMostrarInstrucciones(false) }}>Asistencia y caja</button>
+          <button type="button" aria-pressed={mostrarMediciones && !mostrarInstrucciones}
+            className={`pi-boton ${mostrarMediciones && !mostrarInstrucciones ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
+            onClick={() => { setMostrarMediciones(true); setMostrarInstrucciones(false) }}>Mediciones</button>
+          <button type="button" aria-pressed={mostrarInstrucciones}
+            className={`pi-boton ${mostrarInstrucciones ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
+            onClick={() => setMostrarInstrucciones(true)}>Instrucciones</button>
         </nav>
-        <div hidden={mostrarMediciones} className="pi-operacion-turno">
+        {mostrarInstrucciones && <InstruccionesInstructores />}
+        <div hidden={mostrarMediciones || mostrarInstrucciones} className="pi-operacion-turno">
         <div className="pi-pagina-titulo">
           <h1>Asistencia</h1>
           <p>Registra asistencias y cobros con tu cuenta en el turno activo.</p>
@@ -588,8 +648,10 @@ useEffect(() => {
         <CajaTurno operador={perfil.id} turnoId={!error && turno?.estado === 'abierto' ? turno.turno_id : null}
           solicitud={solicitudVisita} alCobrar={consultarTurno} />
         </div>
-        {mostrarMediciones && <div className={modoOscuro ? 'pi-mediciones dark-mode' : 'pi-mediciones'}>
-          <Mediciones operador={perfil.id} turnoId={!error && turno?.estado === 'abierto' ? turno.turno_id : null} clientes={[]} SelectorOpcion={SelectorOpcion} SelectorFecha={SelectorFecha} />
+        {mostrarMediciones && <div hidden={mostrarInstrucciones}>
+          <div className={modoOscuro ? 'pi-mediciones dark-mode' : 'pi-mediciones'}>
+            <Mediciones operador={perfil.id} turnoId={!error && turno?.estado === 'abierto' ? turno.turno_id : null} clientes={[]} SelectorOpcion={SelectorOpcion} SelectorFecha={SelectorFecha} />
+          </div>
         </div>}
       </main>
 
