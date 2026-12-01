@@ -14,7 +14,8 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, no
   const datosValidos = !alta || (nombreVisitanteValido.test(nombreLimpio) && /^[0-9]{8}$/.test(telefono))
   const [abierto, setAbierto] = useState(false)
   const [tipo, setTipo] = useState('Mensual')
-  const [promocion, setPromocion] = useState(false)
+  const [promocion, setPromocion] = useState('')
+  const [opcionesPromocion, setOpcionesPromocion] = useState([])
   const [previa, setPrevia] = useState(null)
   const [error, setError] = useState('')
   const [confirmando, setConfirmando] = useState(false)
@@ -32,7 +33,7 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, no
     if (!datosValidos) return
     const temporizador = setTimeout(() => {
       supabase.rpc('renovar_en_recepcion', {
-        p_cliente: clienteId === null ? null : String(clienteId), p_tipo: tipo, p_promocion: promocion,
+        p_cliente: clienteId === null ? null : String(clienteId), p_tipo: tipo, p_promocion_id: promocion || null,
         ...(alta && { p_nombre: nombreLimpio, p_telefono: telefono })
       }).then(({ data, error }) => {
         if (!activo) return
@@ -40,6 +41,7 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, no
           setError(error.code === 'PGRST202' ? 'Hace falta aplicar la actualización de recepción en Supabase.' : error.message)
         } else {
           setPrevia(data)
+          setOpcionesPromocion(data.promocionesDisponibles || [])
         }
       })
     }, alta ? 300 : 0)
@@ -49,7 +51,7 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, no
   async function cobrar() {
     if (ocupado.current || (!pendiente && (!previa || !turno || !datosValidos))) return
     const datos = pendiente || { p_operacion: crypto.randomUUID(), p_cliente: clienteId === null ? null : String(clienteId), p_tipo: tipo,
-      p_promocion: promocion, p_turno: turno, p_previa: previa,
+      p_promocion_id: promocion || null, p_turno: turno, p_previa: previa,
       ...(alta && { p_nombre: nombreLimpio, p_telefono: telefono }) }
     try { sessionStorage.setItem(clave, JSON.stringify(datos)) } catch {
       setError('Habilita el almacenamiento de esta pestaña para poder confirmar el cobro.')
@@ -104,13 +106,21 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, no
               onChange={e => { setPrevia(null); setTelefono(e.target.value.replace(/[^0-9]/g, '')) }} />
           </label>
         </>}
-        <label>Plan <select value={tipo} onChange={e => { setPrevia(null); setTipo(e.target.value); setPromocion(false) }}>
+        <label>Plan <select value={tipo} onChange={e => { setPrevia(null); setTipo(e.target.value); setPromocion(''); setOpcionesPromocion([]) }}>
           <option>Mensual</option><option>Quincenal</option>
         </select></label>
-        {tipo === 'Mensual' && (previa?.navidadDisponible || promocion) &&
-          <label><input type="checkbox" checked={promocion} onChange={e => { setPrevia(null); setPromocion(e.target.checked) }} /> Promoción navideña</label>}
+        <label>Promoción
+          <select value={promocion} disabled={!datosValidos || opcionesPromocion.length === 0}
+            onChange={e => { setPrevia(null); setPromocion(e.target.value) }}>
+            <option value="">{opcionesPromocion.length ? 'Sin promoción' : 'Sin promociones disponibles'}</option>
+            {opcionesPromocion.map(opcion => (
+              <option key={opcion.id} value={opcion.id}>{opcion.nombre} · {moneda(opcion.precio)}</option>
+            ))}
+          </select>
+        </label>
       </>}
       {cotizacion && <>
+        {cotizacion.promocion && <p>Promoción · <strong>{cotizacion.promocion}</strong></p>}
         {cotizacion.cuotaInscripcion > 0 && <p>Inscripción · {moneda(cotizacion.cuotaInscripcion)}</p>}
         <p>Pago en efectivo · <strong>{moneda(cotizacion.precio)}</strong></p>
         <p>Fecha del pago · {fecha(cotizacion.fechaPago)}</p>
