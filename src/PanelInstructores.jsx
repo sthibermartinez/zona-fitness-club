@@ -4,7 +4,8 @@ import { supabase } from './supabase'
 import './PanelInstructores.css'
 import Mediciones from './Mediciones'
 import RenovarRecepcion from './RenovarRecepcion'
-import CajaTurno, { Visitante, nombreVisitanteValido } from './CajaTurno'
+import PagarVisitaCliente from './PagarVisitaCliente'
+import CajaTurno, { avisarVentaRegistrada, Visitante, nombreVisitanteValido } from './CajaTurno'
 
 // Misma preferencia de tema que usa el panel administrativo y la pantalla de login
 const CLAVE_TEMA = 'zona-fitness-tema'
@@ -338,7 +339,7 @@ useEffect(() => {
         <div hidden={mostrarMediciones} className="pi-operacion-turno">
         <div className="pi-pagina-titulo">
           <h1>Asistencia</h1>
-          <p>Abre tu turno y registra la asistencia de los clientes.</p>
+          <p>Registra asistencias y cobros con tu cuenta en el turno activo.</p>
         </div>
 
         <section className="pi-tarjeta">
@@ -396,6 +397,10 @@ useEffect(() => {
                       <p className="pi-dato-valor">{turno.total_asistencias}</p>
                     </div>
                   </div>
+
+                  <p className="pi-texto">
+                    {turno.es_mio ? 'Registras' : 'Compartes este turno y registras'} con la cuenta de <strong>{perfil.nombre_completo}</strong>.
+                  </p>
 
                   {turno.es_mio ? (
                     <button
@@ -570,17 +575,28 @@ useEffect(() => {
                 ) : (
                   <p className="pi-alerta">
                     {estadoSeleccionado === 'inactivo'
-                      ? 'El cliente está inactivo. No se puede registrar su asistencia.'
+                      ? 'El cliente está inactivo. Reactiva su membresía para registrar su asistencia.'
                       : estadoSeleccionado === 'pendiente'
                         ? 'La membresía todavía no tiene vigencia. Consulta la fecha de inicio con administración.'
-                        : `La membresía venció el ${formatearFechaCorta(seleccionado.vencimiento)}. Renueva la membresía para registrar su asistencia.`}
+                        : `La membresía venció el ${formatearFechaCorta(seleccionado.vencimiento)}. Puedes renovar o cobrar una visita de Q15.`}
                   </p>
                 )}
 
-                {estadoSeleccionado === 'vencida' && <RenovarRecepcion key={seleccionado.id}
+                {estadoSeleccionado === 'vencida' && <PagarVisitaCliente
+                  key={`${turno.turno_id}:${seleccionado.id}`} cliente={seleccionado} operador={perfil.id} turno={turno.turno_id}
+                  onCobro={() => {
+                    setMensajeExito(`Visita de Q15 pagada y asistencia registrada: ${seleccionado.nombre}`)
+                    setSeleccionado(null)
+                    setBusqueda('')
+                    setResultados([])
+                    consultarTurno()
+                    avisarVentaRegistrada(true)
+                  }} />}
+
+                {['vencida', 'inactivo'].includes(estadoSeleccionado) && <RenovarRecepcion key={seleccionado.id}
                   cliente={seleccionado} turno={turno.turno_id} operador={perfil.id}
                   onCobro={registro => {
-                    const actualizado = { ...seleccionado, vigente: true, vencimiento: registro.fechaFin }
+                    const actualizado = { ...seleccionado, activo: true, vigente: true, vencimiento: registro.fechaFin }
                     setSeleccionado(actual => actual?.id === seleccionado.id ? actualizado : actual)
                     setResultados(actuales => actuales.map(cliente => cliente.id === actualizado.id ? actualizado : cliente))
                     setMensajeExito('Pago registrado. El recibo quedó pendiente en Administración.')

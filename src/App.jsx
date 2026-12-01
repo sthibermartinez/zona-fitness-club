@@ -1853,7 +1853,8 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
     setClientes(actuales =>
       actuales.map(actual =>
         actual.id === cliente.id
-          ? { ...actual, activo: actual.activo === false, archivado: false }
+          ? { ...actual, activo: actual.activo === false, archivado: false,
+              inactivoDesde: actual.activo === false ? null : new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guatemala' }).format(new Date()) }
           : actual
       )
     )
@@ -3193,6 +3194,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                         <th>CONCEPTO</th>
                         <th>MÉTODO</th>
                         <th>PRECIO</th>
+                        <th>RECIBO</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3214,6 +3216,12 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                           </td>
                           <td>{pago.metodoPago || 'Sin especificar'}</td>
                           <td><strong>Q{Number(pago.precio || 0).toFixed(2)}</strong></td>
+                          <td>{pago.numeroRecibo ? <button type="button" className="cancel-button" onClick={() => {
+                            setErrorRecibo('')
+                            setAviso({ tipo: 'renovacionExitosa', registro: pago, esConsultaRecibo: true,
+                              cliente: { nombre: pago.nombreCliente, telefono: pago.telefonoCliente },
+                              esNuevoCliente: pago.modalidad === 'Inscripción inicial' })
+                          }}>Ver o reenviar recibo</button> : '—'}</td>
                         </tr>
                       ))}
                     </tbody>

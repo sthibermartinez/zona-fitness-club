@@ -7,6 +7,7 @@ const moneda = valor => `Q${Number(valor).toFixed(2)}`
 
 export default function RenovarRecepcion({ cliente, turno, operador, onCobro, nombreInicial = '' }) {
   const alta = !cliente
+  const reactivar = cliente?.activo === false
   const clienteId = cliente?.id ?? null
   const [nombre, setNombre] = useState(nombreInicial)
   const [telefono, setTelefono] = useState('')
@@ -90,7 +91,7 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, no
   const cotizacion = pendiente?.p_previa || previa
   return <div className="pi-verificacion pi-recepcion">
     {!abierto && !pendiente ? <button type="button" className="pi-boton pi-boton-primario"
-      onClick={() => { if (alta) setNombre(nombreInicial); setAbierto(true) }}>{alta ? 'Inscribir cliente nuevo' : 'Renovar membresía'}</button> : <>
+      onClick={() => { if (alta) setNombre(nombreInicial); setAbierto(true) }}>{alta ? 'Inscribir cliente nuevo' : reactivar ? 'Reactivar membresía' : 'Renovar membresía'}</button> : <>
       {!pendiente && <>
         {alta && <>
           <label>Nombre y dos apellidos
@@ -121,13 +122,13 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, no
       </>}
       {cotizacion && <>
         {cotizacion.promocion && <p>Promoción · <strong>{cotizacion.promocion}</strong></p>}
-        {cotizacion.cuotaInscripcion > 0 && <p>Inscripción · {moneda(cotizacion.cuotaInscripcion)}</p>}
+        {cotizacion.cuotaInscripcion > 0 && <p>{cotizacion.reactivacion ? 'Reinscripción' : 'Inscripción'} · {moneda(cotizacion.cuotaInscripcion)}</p>}
         <p>Pago en efectivo · <strong>{moneda(cotizacion.precio)}</strong></p>
         <p>Fecha del pago · {fecha(cotizacion.fechaPago)}</p>
         <p>Vigencia · {fecha(cotizacion.fechaInicio)} al {fecha(cotizacion.fechaFin)}</p>
       </>}
       <button type="button" className="pi-boton pi-boton-primario" disabled={confirmando || (!pendiente && (!previa || !turno || !datosValidos))}
-        onClick={cobrar}>{confirmando ? 'Confirmando…' : pendiente ? 'Reintentar cobro' : alta ? 'Inscribir y confirmar pago' : 'Confirmar pago en efectivo'}</button>
+        onClick={cobrar}>{confirmando ? 'Confirmando…' : pendiente ? 'Reintentar cobro' : alta ? 'Inscribir y confirmar pago' : reactivar ? 'Reactivar y confirmar pago' : 'Confirmar pago en efectivo'}</button>
       {!pendiente && <button type="button" className="pi-boton pi-boton-secundario" onClick={() => setAbierto(false)}>Cancelar</button>}
     </>}
     {error && <p className="pi-error" role="alert">{error}</p>}
