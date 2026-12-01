@@ -874,7 +874,8 @@ useEffect(() => {
     tipo: 'Mensual',
     metodoPago: 'Efectivo',
     promocion: '',
-    fechaPago: obtenerFecha()
+    fechaPago: obtenerFecha(),
+    fechaInicioManual: ''
   })
 
 
@@ -1007,12 +1008,13 @@ useEffect(() => {
 
   const ingresosMesTotal = ingresosMes + ingresosVentasDiariasMes
 
+  const fechaPagoRenovacion = formularioRenovacion.fechaPago || obtenerFecha()
   const inicioRenovacionNormal = clienteRenovando
     ? formularioRenovacion.modalidad === 'anticipado' &&
       clienteRenovando.vencimiento >= obtenerFecha()
       ? sumarDias(clienteRenovando.vencimiento, 1)
-      : formularioRenovacion.fechaPago || obtenerFecha()
-    : obtenerFecha()
+      : formularioRenovacion.fechaInicioManual || fechaPagoRenovacion
+    : fechaPagoRenovacion
 
   const promocionesDisponiblesRenovacion = clienteRenovando
     ? promociones.filter(promo => promocionDisponible(promo, formularioRenovacion.tipo,
@@ -1054,6 +1056,7 @@ useEffect(() => {
   const [errorRecibosRecepcion, setErrorRecibosRecepcion] = useState('')
   const [recepcionRevision, setRecepcionRevision] = useState(0)
   const [confirmandoEnvio, setConfirmandoEnvio] = useState(false)
+  const [guardandoVigencia, setGuardandoVigencia] = useState(false)
   useEffect(() => {
     if (!datosCargados) return
     let vigente = true
@@ -1074,7 +1077,8 @@ useEffect(() => {
           if (!remoto) return cliente
           const historial = obtenerHistorial(cliente)
           const remotoHistorial = obtenerHistorial(remoto)
-          if (!remotoHistorial.some(r => r.ventaId && !historial.some(p => p.ventaId === r.ventaId))) return cliente
+          if (!remotoHistorial.some(r => r.ventaId && !historial.some(p =>
+            p.ventaId === r.ventaId && p.fechaInicio === r.fechaInicio && p.fechaFin === r.fechaFin))) return cliente
           cambio = true
           return { ...remoto, nombre: cliente.nombre, telefono: cliente.telefono,
             recordatoriosEnviados: cliente.recordatoriosEnviados }
@@ -1089,6 +1093,34 @@ useEffect(() => {
     window.addEventListener('focus', actualizarRecepcion)
     return () => { vigente = false; clearInterval(timer); window.removeEventListener('focus', actualizarRecepcion) }
   }, [datosCargados, user.id, recepcionRevision])
+
+  async function guardarVigenciaRecibo(evento) {
+    evento.preventDefault()
+    if (guardandoVigencia || !aviso?.reciboPendiente || !aviso.inicioEdicion) return
+
+    setGuardandoVigencia(true)
+    setErrorRecibo('')
+    try {
+      const { data, error } = await supabase.rpc('editar_vigencia_recibo_recepcion', {
+        p_id: aviso.registro.ventaId,
+        p_inicio: aviso.inicioEdicion,
+        p_inicio_anterior: aviso.registro.fechaInicio,
+        p_fin_anterior: aviso.registro.fechaFin
+      })
+      if (error) throw error
+      setRecibosRecepcion(actuales => actuales.map(item => item.id === data.id ? { ...item, registro: data.registro } : item))
+      setAviso(actual => actual?.registro?.ventaId === data.id ? {
+        ...actual, registro: data.registro, inicioEdicion: null, vigenciaGuardada: true
+      } : actual)
+      setRecepcionRevision(n => n + 1)
+    } catch (error) {
+      setErrorRecibo(error.code === 'PGRST202'
+        ? 'Instala la actualización de edición de vigencia en Supabase.'
+        : error.message || 'No se pudo guardar la vigencia.')
+    } finally {
+      setGuardandoVigencia(false)
+    }
+  }
 
   async function confirmarEnvioRecepcion() {
     if (confirmandoEnvio || !aviso?.registro?.ventaId) return
@@ -1663,7 +1695,8 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
       tipo: tipoAnterior === 'Quincenal' ? 'Quincenal' : 'Mensual',
       metodoPago: 'Efectivo',
       promocion: '',
-      fechaPago: obtenerFecha()
+      fechaPago: obtenerFecha(),
+      fechaInicioManual: ''
     })
 
     setMembresiaExpandida(null)
@@ -1676,7 +1709,8 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
       tipo: 'Mensual',
       metodoPago: 'Efectivo',
       promocion: '',
-      fechaPago: obtenerFecha()
+      fechaPago: obtenerFecha(),
+      fechaInicioManual: ''
     })
   }
 
@@ -1716,6 +1750,18 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
         tipo: 'fecha',
         titulo: 'Fecha de pago no válida',
         mensaje: 'La fecha de pago no puede ser posterior a hoy.'
+      })
+      return
+    }
+
+    const inicioManual = formularioRenovacion.fechaInicioManual
+    if (!renovacionNavidena && formularioRenovacion.modalidad !== 'anticipado' && inicioManual && (
+      inicioManual > fechaPagoSeleccionada ||
+      (clienteActual.vencimiento && inicioManual < clienteActual.vencimiento)
+    )) {
+      setAviso({
+        tipo: 'fecha', titulo: 'Revisa el inicio de la membresía',
+        mensaje: 'Elige una fecha entre el vencimiento anterior y la fecha en que recibiste el pago.'
       })
       return
     }
@@ -2215,7 +2261,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                     </div>
                     <button type="button" className="primary-button" onClick={() => {
                       setErrorRecibo('')
-                      setAviso({ tipo: 'renovacionExitosa', cliente, registro, esConsultaRecibo: true,
+                      setAviso({ tipo: 'renovacionExitosa', cliente, registro, esConsultaRecibo: true, reciboPendiente: true,
                         esNuevoCliente: registro.modalidad === 'Inscripción inicial' })
                     }}><MessageCircle size={16} /> Ver y enviar recibo</button>
                   </li>
@@ -3966,7 +4012,8 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                     onChange={valor => setFormularioRenovacion(actual => ({
                       ...actual,
                       modalidad: valor === 'Pago anticipado' ? 'anticipado' : 'normal',
-                      promocion: ''
+                      promocion: '',
+                      fechaInicioManual: ''
                     }))}
                   />
                 </label>
@@ -4004,11 +4051,13 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   <label>
                     Promoción
                     <SelectorOpcion
-                      value={formularioRenovacion.promocion || 'Sin promoción'}
+                      value={promocionRenovacion?.nombre || 'Sin promoción'}
                       options={['Sin promoción', ...promocionesDisponiblesRenovacion.map(promo => promo.nombre)]}
                       onChange={valor => setFormularioRenovacion(actual => ({
                         ...actual,
-                        promocion: valor === 'Sin promoción' ? '' : valor
+                        promocion: valor === 'Sin promoción' ? '' : valor,
+                        fechaInicioManual: promocionesDisponiblesRenovacion.find(promo => promo.nombre === valor)?.aplicaA === tipoPaqueteNavidad
+                          ? '' : actual.fechaInicioManual
                       }))}
                     />
                   </label>
@@ -4034,10 +4083,35 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                     onChange={fecha => setFormularioRenovacion(actual => ({
                       ...actual,
                       fechaPago: fecha,
+                      fechaInicioManual: actual.fechaInicioManual > fecha ? '' : actual.fechaInicioManual,
                       promocion: renovacionNavidena ? actual.promocion : ''
                     }))}
                   />
                 </label>
+
+
+                {!renovacionNavidena && formularioRenovacion.modalidad !== 'anticipado' &&
+                  (!clienteRenovando.vencimiento || clienteRenovando.vencimiento <= fechaPagoRenovacion) && (
+                    <div>
+                      {formularioRenovacion.fechaInicioManual && <label>
+                        Inicio de la membresía
+                        <input type="date" value={formularioRenovacion.fechaInicioManual}
+                          min={clienteRenovando.vencimiento || undefined} max={fechaPagoRenovacion} required
+                          onChange={evento => {
+                            const fechaInicioManual = evento.target.value
+                            setFormularioRenovacion(actual => ({ ...actual, fechaInicioManual,
+                              promocion: fechaInicioManual ? actual.promocion : '' }))
+                          }} />
+                      </label>}
+                      <button type="button" className="cancel-button" onClick={() => setFormularioRenovacion(actual => ({
+                        ...actual,
+                        fechaInicioManual: actual.fechaInicioManual ? '' : clienteRenovando.vencimiento || fechaPagoRenovacion,
+                        promocion: ''
+                      }))}>
+                        {formularioRenovacion.fechaInicioManual ? 'Usar la fecha de pago como inicio' : 'Editar inicio de la membresía'}
+                      </button>
+                    </div>
+                  )}
 
                 <label>
                   Precio a pagar
@@ -4083,7 +4157,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
             aria-modal="true"
             aria-labelledby="modal-title"
           >
-            <button type="button" className="modal-close" onClick={cerrarAviso} aria-label="Cerrar aviso">
+            <button type="button" className="modal-close" disabled={guardandoVigencia} onClick={cerrarAviso} aria-label="Cerrar aviso">
               <X size={19} />
             </button>
 
@@ -4156,10 +4230,39 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   </small>
                 </div>
                 {errorRecibo && <p className="modal-description">{errorRecibo}</p>}
-                <div className="modal-actions">
+                {aviso.vigenciaGuardada && <p role="status">Vigencia actualizada. El recibo usará estas fechas.</p>}
+                {aviso.inicioEdicion != null ? (
+                  <form onSubmit={guardarVigenciaRecibo}>
+                    <label className="renewal-form" style={{ display: 'block' }}>
+                      Nuevo inicio de la membresía
+                      <input type="date" required value={aviso.inicioEdicion} disabled={guardandoVigencia}
+                        onChange={evento => {
+                          const inicioEdicion = evento.target.value
+                          setAviso(actual => ({ ...actual, inicioEdicion }))
+                        }} />
+                    </label>
+                    <p className="modal-description">El vencimiento se recalcula según la duración del plan.</p>
+                    <div className="modal-actions">
+                      <button type="button" className="modal-cancel-button" disabled={guardandoVigencia}
+                        onClick={() => {
+                          setErrorRecibo('')
+                          setAviso(actual => ({ ...actual, inicioEdicion: null }))
+                        }}>Cancelar edición</button>
+                      <button type="submit" className="modal-primary-button" disabled={guardandoVigencia}>
+                        {guardandoVigencia ? 'Guardando…' : 'Guardar vigencia'}
+                      </button>
+                    </div>
+                  </form>
+                ) : <div className="modal-actions">
                   <button className="modal-cancel-button" onClick={cerrarAviso}>
                     Cerrar
                   </button>
+                  {aviso.reciboPendiente && ['Renovación en recepción', 'Reactivación en recepción'].includes(aviso.registro.modalidad) &&
+                    <button type="button" className="modal-cancel-button" disabled={generandoRecibo}
+                      onClick={() => {
+                        setErrorRecibo('')
+                        setAviso(actual => ({ ...actual, inicioEdicion: actual.registro.fechaInicio, vigenciaGuardada: false }))
+                      }}>Editar membresía</button>}
                   <button
                     className="modal-primary-button"
                     onClick={generarReciboYEnviarWhatsApp}
@@ -4168,7 +4271,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                     <MessageCircle size={16} />
                     {generandoRecibo ? 'Generando recibo...' : 'Generar recibo y enviar por WhatsApp'}
                   </button>
-                </div>
+                </div>}
               </>
             )}
 
