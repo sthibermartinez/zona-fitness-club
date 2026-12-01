@@ -439,7 +439,8 @@
   justify-items: start;
 }
 
-.pi-recepcion label:not(:has(input[type="checkbox"])) {
+.pi-recepcion label:not(:has(input[type="checkbox"])),
+.pi-recepcion-metodo {
   display: grid;
   gap: 6px;
   width: min(100%, 420px);

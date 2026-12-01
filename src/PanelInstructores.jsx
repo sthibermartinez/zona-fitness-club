@@ -535,7 +535,7 @@ useEffect(() => {
               <p className="pi-texto">No se encontraron clientes con ese dato.</p>
             )}
 
-            {!seleccionado && <RenovarRecepcion turno={turno.turno_id} operador={perfil.id}
+            {!seleccionado && <RenovarRecepcion turno={turno.turno_id} operador={perfil.id} SelectorOpcion={SelectorOpcion}
               nombreInicial={!buscando && resultados.length === 0 && /\p{L}/u.test(busqueda) ? busqueda.trim() : ''}
               onCobro={registro => {
                 setSeleccionado({ id: registro.clienteId, nombre: registro.nombreCliente, telefono: registro.telefonoCliente,

@@ -204,9 +204,10 @@ async function crearImagenRecibo(registro, nombreCliente) {
       : ['FECHA DE PAGO', formatearFecha(registro.fechaPago || registro.fechaInicio)],
     ['VIGENCIA', `${formatearFecha(registro.fechaInicio)} al ${formatearFecha(registro.fechaFin)}`]
   ]
+  if (registro.metodoPago) filas.push(['MÉTODO DE PAGO', registro.metodoPago])
 
   filas.forEach(([etiqueta, valor], indice) => {
-    const y = 420 + indice * 120
+    const y = 420 + indice * (registro.metodoPago ? 100 : 120)
     texto(etiqueta, 80, y, 22, 600, AMARILLO)
     texto(valor, 80, y + 46, 34, 600, '#FFFFFF')
   })
