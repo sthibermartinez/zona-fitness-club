@@ -102,7 +102,6 @@ useEffect(() => {
   const [error, setError] = useState('')
   const [errorAccion, setErrorAccion] = useState('')
   const [procesando, setProcesando] = useState(false)
-  const [confirmandoCierre, setConfirmandoCierre] = useState(false)
   const [borradorVisita, setBorradorVisita] = useState(null)
   const [solicitudVisita, setSolicitudVisita] = useState(null)
   const [busqueda, setBusqueda] = useState('')
@@ -175,26 +174,6 @@ useEffect(() => {
       setTurno(data)
     }
 
-    setProcesando(false)
-  }
-
-  async function cerrarTurno() {
-    if (procesando || !turno?.turno_id) return
-
-    setProcesando(true)
-    setErrorAccion('')
-
-    const { error: errorRpc } = await supabase.rpc('cerrar_turno', {
-      p_turno_id: turno.turno_id
-    })
-
-    if (errorRpc) {
-      console.error('Error cerrando el turno:', errorRpc)
-      setErrorAccion(errorRpc.message || 'No se pudo cerrar el turno.')
-    }
-
-    setConfirmandoCierre(false)
-    await consultarTurno()
     setProcesando(false)
   }
 
@@ -353,7 +332,7 @@ useEffect(() => {
             <>
               <h1 className="pi-titulo">Fuera de horario</h1>
               <p className="pi-texto">
-                El gimnasio atiende de 5:00 AM a 10:00 PM. No hay un turno activo en este momento.
+                Lunes a viernes: 5:00 a. m. a 10:00 p. m. Sábado: 6:00 a. m. a 9:00 p. m. Domingo: cerrado.
               </p>
             </>
           )}
@@ -402,20 +381,10 @@ useEffect(() => {
                     {turno.es_mio ? 'Registras' : 'Compartes este turno y registras'} con la cuenta de <strong>{perfil.nombre_completo}</strong>.
                   </p>
 
-                  {turno.es_mio ? (
-                    <button
-                      type="button"
-                      className="pi-boton pi-boton-secundario pi-boton-grande"
-                      onClick={() => setConfirmandoCierre(true)}
-                      disabled={procesando}
-                    >
-                      Cerrar turno
-                    </button>
-                  ) : (
-                    <p className="pi-texto">
-                      Este turno lo abrió {turno.abierto_por}. Solo esa persona o el administrador puede cerrarlo.
-                    </p>
-                  )}
+                  {turno.reabierto_por && <p className="pi-texto">
+                    Reabierto por <strong>{turno.reabierto_por}</strong> · {formatearHoraRegistro(turno.reabierto_en)}
+                  </p>}
+                  <p className="pi-texto">Al terminar tu apoyo, cierra tu sesión. El turno sigue abierto para el equipo.</p>
                 </>
               )}
 
@@ -624,37 +593,6 @@ useEffect(() => {
         </div>}
       </main>
 
-      {confirmandoCierre && (
-        <div className="pi-modal-fondo">
-          <div className="pi-modal" role="dialog" aria-modal="true" aria-labelledby="pi-modal-titulo">
-            <h2 id="pi-modal-titulo" className="pi-titulo">¿Cerrar el turno?</h2>
-            <p className="pi-texto">
-              Se registrará la hora de cierre y ya no podrás registrar más asistencias en este turno.
-            </p>
-            <p className="pi-texto">
-              Asistencias registradas: <strong>{turno?.total_asistencias ?? 0}</strong>
-            </p>
-            <div className="pi-acciones">
-              <button
-                type="button"
-                className="pi-boton pi-boton-secundario"
-                onClick={() => setConfirmandoCierre(false)}
-                disabled={procesando}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="pi-boton pi-boton-primario"
-                onClick={cerrarTurno}
-                disabled={procesando}
-              >
-                {procesando ? 'Cerrando...' : 'Sí, cerrar turno'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

@@ -106,6 +106,8 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
   const [recarga, setRecarga] = useState(0)
 
   const [turnoReabrir, setTurnoReabrir] = useState(null)
+  const [cerrandoTurno, setCerrandoTurno] = useState(false)
+  const [horariosDia, setHorariosDia] = useState([])
   const [notaReapertura, setNotaReapertura] = useState('')
   const [procesandoReapertura, setProcesandoReapertura] = useState(false)
   const [errorReapertura, setErrorReapertura] = useState('')
@@ -142,6 +144,15 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
   }, [])
 
   useEffect(() => {
+    let vigente = true
+    setHorariosDia([])
+    supabase.rpc('horario_turnos_para_fecha', { p_fecha: fecha }).then(({ data, error }) => {
+      if (vigente && !error) setHorariosDia(data || [])
+    })
+    return () => { vigente = false }
+  }, [fecha])
+
+  useEffect(() => {
     const temporizador = setTimeout(() => setBusquedaAplicada(busqueda), 300)
     return () => clearTimeout(temporizador)
   }, [busqueda])
@@ -156,7 +167,7 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
 
       let consultaTurnos = supabase
         .from('turnos')
-        .select('id, fecha, numero, estado, abierto_por, abierto_en, cerrado_por, cerrado_en, total_asistencias, apertura_extraordinaria, nota, reaperturas')
+        .select('id, fecha, numero, estado, abierto_por, abierto_en, cerrado_por, cerrado_en, total_asistencias, apertura_extraordinaria, nota, reaperturas,reabierto_por,reabierto_en')
 
       let consultaAsistencias = supabase
         .from('asistencias')
@@ -238,9 +249,9 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
     if (!turno || turno.estado !== 'cerrado') return false
     const ahora = ahoraGuatemala()
     if (turno.fecha !== ahora.fecha) return false
-    if (turno.apertura_extraordinaria) return true
-    const horario = horarios.find(item => item.numero === turno.numero)
-    return Boolean(horario && ahora.minutos < aMinutos(horario.hora_fin))
+    if (turno.fecha !== fecha) return true
+    const horario = horariosDia.find(item => item.numero === turno.numero)
+    return Boolean(horario && ahora.minutos >= aMinutos(horario.hora_inicio) && ahora.minutos < aMinutos(horario.hora_fin))
   }
 
   function abrirModalReapertura(turno) {
@@ -280,6 +291,15 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
     setRecarga(numero => numero + 1)
   }
 
+  async function confirmarCierreTurno(turno) {
+    if (cerrandoTurno || !window.confirm(`¿Cerrar el turno ${turno.numero} para todo el equipo?`)) return
+    setCerrandoTurno(true)
+    const { error } = await supabase.rpc('cerrar_turno', { p_turno_id: turno.id })
+    setCerrandoTurno(false)
+    setMensajeAccion(error ? error.message : `Turno ${turno.numero} cerrado.`)
+    setRecarga(numero => numero + 1)
+  }
+
   async function abrirHistorial(turno) {
     setTurnoHistorial(turno)
     setEventosHistorial([])
@@ -310,7 +330,8 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
   let filasTurnos = []
 
   if (modoDia && !instructorId) {
-    filasTurnos = horarios.map(horario => {
+    const turnosDelDia = [...horariosDia, ...turnos.filter(t => !horariosDia.some(h => h.numero === t.numero))]
+    filasTurnos = turnosDelDia.map(horario => {
       const turno = turnos.find(item => item.numero === horario.numero)
 
       if (turno) {
@@ -517,6 +538,9 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
                       </td>
                       <td>
                         {fila.instructor}
+                        {turnoOriginal?.reabierto_por && <small className="client-promo-label">
+                          Reabierto por {nombreInstructor(turnoOriginal.reabierto_por)} · {formatearHora(turnoOriginal.reabierto_en)}
+                        </small>}
                         {fila.cerradoPor && <small className="client-promo-label">Cerrado por {fila.cerradoPor}</small>}
                       </td>
                       <td>{formatearHora(fila.apertura)}</td>
@@ -528,6 +552,8 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
                             <button type="button" className="asistencia-boton-secundario" onClick={() => abrirHistorial(turnoOriginal)}>
                               <History size={15} /> Historial
                             </button>
+                            {fila.estado === 'Abierto' && <button type="button" className="asistencia-boton-secundario"
+                              disabled={cerrandoTurno} onClick={() => confirmarCierreTurno(turnoOriginal)}>Cerrar turno</button>}
                             {fila.puedeReabrir && (
                               <button type="button" className="asistencia-boton-reabrir" onClick={() => abrirModalReapertura(turnoOriginal)}>
                                 <RotateCcw size={15} /> Reabrir
