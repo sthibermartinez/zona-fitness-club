@@ -98,7 +98,7 @@ function calcularVencimiento(fecha, tipo) {
 }
 
 function obtenerHistorial(cliente) {
-  if (cliente.historialMembresias?.length) return cliente.historialMembresias
+  if (cliente.historialMembresias?.length || cliente.eliminado) return cliente.historialMembresias || []
 
   return [{
     id: `inicial-${cliente.id}`,
@@ -709,6 +709,8 @@ useEffect(() => {
   const [busqueda, setBusqueda] = useState('')
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const [aviso, setAviso] = useState(null)
+  const [eliminandoCliente, setEliminandoCliente] = useState(false)
+  const [errorEliminarCliente, setErrorEliminarCliente] = useState('')
   const [generandoRecibo, setGenerandoRecibo] = useState(false)
   const [errorRecibo, setErrorRecibo] = useState('')
 
@@ -992,13 +994,14 @@ useEffect(() => {
     setAvisoVentas('Producto eliminado de la lista de ventas.')
   }
 
-  const clientesDirectorio = clientes.filter(cliente => !cliente.archivado)
+  const fichasClientes = clientes.filter(cliente => !cliente.eliminado)
+  const clientesDirectorio = fichasClientes.filter(cliente => !cliente.archivado)
   const clientesFiltrados = clientesDirectorio.filter(cliente =>
     `${cliente.nombre} ${cliente.telefono}`.toLowerCase().includes(busqueda.toLowerCase())
   )
 
-  const clientesActivos = clientes.filter(cliente => cliente.vencimiento >= obtenerFecha())
-  const clientesVencidos = clientes.filter(cliente => cliente.vencimiento < obtenerFecha())
+  const clientesActivos = fichasClientes.filter(cliente => cliente.vencimiento >= obtenerFecha())
+  const clientesVencidos = fichasClientes.filter(cliente => cliente.vencimiento < obtenerFecha())
 
   const ingresosMes = clientes.reduce((total, cliente) => {
     const historial = obtenerHistorial(cliente)
@@ -1044,7 +1047,7 @@ useEffect(() => {
     formularioRenovacion.tipo
   )
 
-  const membresiasFiltradas = clientes.filter(cliente => {
+  const membresiasFiltradas = fichasClientes.filter(cliente => {
     if (cliente.archivado && filtroMembresias !== 'Inactivas') return false
     const coincideBusqueda = `${cliente.nombre} ${cliente.telefono}`
       .toLowerCase().includes(busqueda.toLowerCase())
@@ -1083,7 +1086,11 @@ useEffect(() => {
         let cambio = false
         const siguientes = actuales.map(cliente => {
           const remoto = porId.get(String(cliente.id))
-          if (!remoto) return cliente
+          if (!remoto || cliente.eliminado) return cliente
+          if (remoto.eliminado) {
+            cambio = true
+            return remoto
+          }
           const historial = obtenerHistorial(cliente)
           const remotoHistorial = obtenerHistorial(remoto)
           if (!remotoHistorial.some(r => r.ventaId && !historial.some(p =>
@@ -1359,14 +1366,14 @@ const nombreMesReporte = mesGenerado
       1
     ).toLocaleDateString('es-GT', { month: 'long', year: 'numeric' })
   : ''
-  const clientesPorVencer = clientes
+  const clientesPorVencer = fichasClientes
     .filter(cliente => {
       const diasRestantes = diferenciaDias(obtenerFecha(), cliente.vencimiento)
       return cliente.activo !== false && diasRestantes >= -3 && diasRestantes <= 3
     })
     .sort((a, b) => a.vencimiento.localeCompare(b.vencimiento))
 
-  const pagosPendientes = clientes
+  const pagosPendientes = fichasClientes
     .filter(cliente =>
       cliente.activo !== false &&
       cliente.vencimiento <= sumarDias(obtenerFecha(), 3)
@@ -1552,7 +1559,11 @@ const nombreMesReporte = mesGenerado
 
   function guardarCliente(confirmarNombre = false) {
     const nombre = convertirNombre(formulario.nombre.trim().replace(/\s+/g, ' '))
-    const fichaActual = clientes.find(cliente => cliente.id === clienteEditando)
+    const fichaActual = fichasClientes.find(cliente => cliente.id === clienteEditando)
+    if (clienteEditando && !fichaActual) {
+      setAviso({ tipo: 'fecha', titulo: 'Ficha eliminada', mensaje: 'Esta ficha ya se eliminó del directorio.' })
+      return
+    }
     if ((!fichaActual || formulario.nombre.trim() !== fichaActual.nombre.trim()) &&
         !nombreClienteCompleto(nombre, clienteEditando ? 3 : 2)) {
       setAviso({ tipo: 'fecha', titulo: 'Revisa el nombre',
@@ -1727,8 +1738,12 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
     evento.preventDefault()
     if (!clienteRenovando) return
 
-    const clienteActual = clientes.find(cliente => cliente.id === clienteRenovando.id)
-    if (!clienteActual) return
+    const clienteActual = fichasClientes.find(cliente => cliente.id === clienteRenovando.id)
+    if (!clienteActual) {
+      cerrarRenovacion()
+      setAviso({ tipo: 'fecha', titulo: 'Ficha eliminada', mensaje: 'Esta ficha ya se eliminó del directorio.' })
+      return
+    }
 
     const vigente = clienteActual.vencimiento >= obtenerFecha()
 
@@ -1988,24 +2003,37 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
   }
 
   function solicitarEliminar(cliente) {
-    setAviso({ tipo: 'eliminar', cliente, archivar: obtenerHistorial(cliente).some(registro => registro.ventaId) })
+    setErrorEliminarCliente('')
+    setAviso({ tipo: 'eliminar', cliente })
   }
 
   function solicitarEliminarPromocion(promo) {
     setAviso({ tipo: 'eliminarPromocion', promocion: promo })
   }
 
-  function confirmarEliminar() {
-    if (!aviso) return
+  async function confirmarEliminar() {
+    if (!aviso || eliminandoCliente) return
 
     if (aviso.tipo === 'eliminar' && aviso.cliente) {
-      setClientes(actuales => actuales.flatMap(cliente => {
-        if (cliente.id !== aviso.cliente.id) return [cliente]
-        return obtenerHistorial(cliente).some(registro => registro.ventaId)
-          ? [{ ...cliente, activo: false, archivado: true }]
-          : []
-      }))
-      setClienteExpandido(null)
+      setEliminandoCliente(true)
+      setErrorEliminarCliente('')
+      try {
+        const { data, error } = await supabase.rpc('eliminar_ficha_cliente', {
+          p_cliente: String(aviso.cliente.id)
+        })
+        if (error) throw error
+        setClientes(actuales => actuales.map(cliente => cliente.id === aviso.cliente.id ? data : cliente))
+        setClienteExpandido(null)
+        setMembresiaExpandida(null)
+        setRecepcionRevision(revision => revision + 1)
+      } catch (error) {
+        setErrorEliminarCliente(error.code === 'PGRST202'
+          ? 'Aplica la actualización para eliminar fichas en Supabase.'
+          : error.message || 'No se pudo eliminar la ficha. Intenta de nuevo.')
+        return
+      } finally {
+        setEliminandoCliente(false)
+      }
     }
 
     if (aviso.tipo === 'eliminarPromocion' && aviso.promocion) {
@@ -2019,6 +2047,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
   }
 
   function cerrarAviso() {
+    if (eliminandoCliente) return
     setAviso(null)
   }
 
@@ -2640,7 +2669,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                                     className="promo-delete-expanded"
                                     onClick={() => solicitarEliminar(cliente)}
                                   >
-                                    <Trash2 size={16} /> {obtenerHistorial(cliente).some(registro => registro.ventaId) ? 'Archivar' : 'Eliminar'}
+                                    <Trash2 size={16} /> Eliminar
                                   </button>
 
                                   <button
@@ -2683,22 +2712,22 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
             <div className="stats">
               <div className="stat-card">
                 <p>MEMBRESÍAS VIGENTES</p>
-                <h2>{clientes.filter(c => c.vencimiento >= obtenerFecha() && c.activo !== false).length}</h2>
+                <h2>{fichasClientes.filter(c => c.vencimiento >= obtenerFecha() && c.activo !== false).length}</h2>
                 <small>Clientes al día</small>
               </div>
               <div className="stat-card">
                 <p>MEMBRESÍAS VENCIDAS</p>
-                <h2>{clientes.filter(c => c.vencimiento < obtenerFecha() && c.activo !== false).length}</h2>
+                <h2>{fichasClientes.filter(c => c.vencimiento < obtenerFecha() && c.activo !== false).length}</h2>
                 <small>Pendientes de renovación</small>
               </div>
               <div className="stat-card">
                 <p>CLIENTES INACTIVOS</p>
-                <h2>{clientes.filter(c => c.activo === false).length}</h2>
+                <h2>{fichasClientes.filter(c => c.activo === false).length}</h2>
                 <small>Marcados como inactivos</small>
               </div>
               <div className="stat-card">
                 <p>TOTAL DE CLIENTES</p>
-                <h2>{clientes.length}</h2>
+                <h2>{fichasClientes.length}</h2>
                 <small>Registros del gimnasio</small>
               </div>
             </div>
@@ -2816,6 +2845,11 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                                         <UserX size={16} /> Marcar inactivo
                                       </button>
                                     )}
+                                    {cliente.archivado && (
+                                      <button type="button" className="promo-delete-expanded" onClick={() => solicitarEliminar(cliente)}>
+                                        <Trash2 size={16} /> Eliminar cliente
+                                      </button>
+                                    )}
                                   </div>
 
                                   <div className="membership-history">
@@ -2877,7 +2911,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
                 {membresiasFiltradas.length === 0 && (
                   <p className="empty">
-                    {clientes.length === 0 ? 'Todavía no hay clientes registrados.' : 'No se encontraron clientes en este filtro.'}
+                    {fichasClientes.length === 0 ? 'Todavía no hay clientes registrados.' : 'No se encontraron clientes en este filtro.'}
                   </p>
                 )}
               </div>
@@ -3110,7 +3144,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
               </div>
               <div className="stat-card">
                 <p>AVISOS PENDIENTES</p>
-                <h2>{clientes.filter(cliente => obtenerAvisoPendiente(cliente)).length}</h2>
+                <h2>{fichasClientes.filter(cliente => obtenerAvisoPendiente(cliente)).length}</h2>
                 <small>Recordatorios programados para hoy</small>
               </div>
             </div>
@@ -4163,7 +4197,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
             aria-modal="true"
             aria-labelledby="modal-title"
           >
-            <button type="button" className="modal-close" disabled={guardandoVigencia} onClick={cerrarAviso} aria-label="Cerrar aviso">
+            <button type="button" className="modal-close" disabled={guardandoVigencia || eliminandoCliente} onClick={cerrarAviso} aria-label="Cerrar aviso">
               <X size={19} />
             </button>
 
@@ -4263,7 +4297,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   <button className="modal-cancel-button" onClick={cerrarAviso}>
                     Cerrar
                   </button>
-                  {aviso.reciboPendiente && ['Renovación en recepción', 'Reactivación en recepción'].includes(aviso.registro.modalidad) &&
+                  {aviso.reciboPendiente && !aviso.cliente.archivado && ['Renovación en recepción', 'Reactivación en recepción'].includes(aviso.registro.modalidad) &&
                     <button type="button" className="modal-cancel-button" disabled={generandoRecibo}
                       onClick={() => {
                         setErrorRecibo('')
@@ -4330,21 +4364,21 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
             {aviso.tipo === 'eliminar' && (
               <>
-                <h2 id="modal-title">{aviso.archivar ? '¿Archivar este cliente?' : '¿Eliminar este cliente?'}</h2>
+                <h2 id="modal-title">¿Eliminar este cliente?</h2>
                 <p className="modal-description">
-                  {aviso.archivar
-                    ? 'Saldrá del directorio y podrás usar su número en otra inscripción. Sus pagos y recibos seguirán guardados. Encuentra la ficha en Membresías → Inactivas.'
-                    : 'Estás a punto de eliminar este registro. Esta acción no se puede deshacer.'}
+                  Se eliminará su ficha y podrás volver a inscribirlo con el mismo teléfono.
+                  Sus pagos y recibos quedarán en el historial.
                 </p>
                 <div className="modal-client-info">
                   <span>CLIENTE SELECCIONADO</span>
                   <strong>{aviso.cliente.nombre}</strong>
                   <small>{aviso.cliente.telefono}</small>
                 </div>
+                {errorEliminarCliente && <p className="modal-description" role="alert">{errorEliminarCliente}</p>}
                 <div className="modal-actions">
-                  <button className="modal-cancel-button" onClick={cerrarAviso}>Cancelar</button>
-                  <button className="modal-delete-button" onClick={confirmarEliminar}>
-                    <Trash2 size={16} /> {aviso.archivar ? 'Sí, archivar' : 'Sí, eliminar'}
+                  <button className="modal-cancel-button" disabled={eliminandoCliente} onClick={cerrarAviso}>Cancelar</button>
+                  <button className="modal-delete-button" disabled={eliminandoCliente} onClick={confirmarEliminar}>
+                    <Trash2 size={16} /> {eliminandoCliente ? 'Eliminando…' : 'Sí, eliminar'}
                   </button>
                 </div>
               </>
