@@ -406,8 +406,8 @@ function SelectorMes({ value, onChange }) {
   )
 }
 
-function SelectorFecha({ value, onChange, fechaMaxima }) {
-  const anioActual = new Date().getFullYear()
+function SelectorFecha({ value, onChange, fechaMinima, fechaMaxima, disabled = false, etiqueta, enFlujo = false }) {
+  const [anioVisible, setAnioVisible] = useState(() => new Date().getFullYear())
   const [abierto, setAbierto] = useState(false)
   const [vista, setVista] = useState('calendario')
   const [fechaVista, setFechaVista] = useState(obtenerFecha())
@@ -430,16 +430,22 @@ function SelectorFecha({ value, onChange, fechaMaxima }) {
     'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
   ]
   const diasSemana = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
-  const primerDia = new Date(anioActual, mesVisible, 1).getDay()
+  const primerDia = new Date(anioVisible, mesVisible, 1).getDay()
   const espaciosIniciales = (primerDia + 6) % 7
-  const totalDias = new Date(anioActual, mesVisible + 1, 0).getDate()
+  const totalDias = new Date(anioVisible, mesVisible + 1, 0).getDate()
   const dias = [
     ...Array(espaciosIniciales).fill(null),
     ...Array.from({ length: totalDias }, (_, i) => i + 1)
   ]
 
+  function navegarMes(desplazamiento) {
+    const siguiente = new Date(anioVisible, mesVisible + desplazamiento, 1)
+    setAnioVisible(siguiente.getFullYear())
+    setMesVisible(siguiente.getMonth())
+  }
+
   function seleccionarDia(dia) {
-    const fecha = `${anioActual}-${String(mesVisible + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`
+    const fecha = `${anioVisible}-${String(mesVisible + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`
     onChange(fecha)
     setFechaVista(fecha)
     setAbierto(false)
@@ -450,6 +456,7 @@ function SelectorFecha({ value, onChange, fechaMaxima }) {
     if (!abierto) {
       const fechaInicial = value || obtenerFecha()
       setFechaVista(fechaInicial)
+      setAnioVisible(Number(fechaInicial.slice(0, 4)))
       setMesVisible(new Date(`${fechaInicial}T12:00:00`).getMonth())
       setVista('calendario')
       setAbierto(true)
@@ -464,6 +471,9 @@ function SelectorFecha({ value, onChange, fechaMaxima }) {
         type="button"
         className={`date-input ${abierto ? 'date-input-open' : ''}`}
         onClick={abrirCalendario}
+        disabled={disabled}
+        aria-label={etiqueta && `${etiqueta}: ${value ? formatearFecha(value) : 'Seleccionar fecha'}`}
+        aria-expanded={abierto && !disabled}
       >
         <span className={value ? 'date-value' : 'date-placeholder'}>
           {value ? formatearFecha(value) : 'Seleccionar fecha'}
@@ -471,16 +481,16 @@ function SelectorFecha({ value, onChange, fechaMaxima }) {
         <CalendarDays size={18} />
       </button>
 
-      {abierto && (
-        <div className="calendar-popup">
+      {abierto && !disabled && (
+        <div className={`calendar-popup${enFlujo ? ' calendar-popup-inline' : ''}`}>
           {vista === 'calendario' ? (
             <>
               <div className="calendar-header">
                 <button
                   type="button"
                   className="calendar-nav"
-                  disabled={mesVisible === 0}
-                  onClick={() => setMesVisible(m => m - 1)}
+                  aria-label="Mes anterior"
+                  onClick={() => navegarMes(-1)}
                 >
                   <ChevronLeft size={18} />
                 </button>
@@ -498,15 +508,15 @@ function SelectorFecha({ value, onChange, fechaMaxima }) {
                     className="calendar-year-button"
                     onClick={() => setVista('meses')}
                   >
-                    {anioActual} <ChevronDown size={14} />
+                    {anioVisible} <ChevronDown size={14} />
                   </button>
                 </div>
 
                 <button
                   type="button"
                   className="calendar-nav"
-                  disabled={mesVisible === 11}
-                  onClick={() => setMesVisible(m => m + 1)}
+                  aria-label="Mes siguiente"
+                  onClick={() => navegarMes(1)}
                 >
                   <ChevronRight size={18} />
                 </button>
@@ -520,10 +530,10 @@ function SelectorFecha({ value, onChange, fechaMaxima }) {
                 {dias.map((dia, indice) => {
                   if (dia === null) return <span key={`espacio-${indice}`} />
 
-                  const fechaDia = `${anioActual}-${String(mesVisible + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`
+                  const fechaDia = `${anioVisible}-${String(mesVisible + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`
                   const seleccionado = fechaVista === fechaDia
                   const hoy = obtenerFecha() === fechaDia
-                  const bloqueado = Boolean(fechaMaxima) && fechaDia > fechaMaxima
+                  const bloqueado = Boolean((fechaMinima && fechaDia < fechaMinima) || (fechaMaxima && fechaDia > fechaMaxima))
 
                   return (
                     <button
@@ -555,10 +565,9 @@ function SelectorFecha({ value, onChange, fechaMaxima }) {
                   <ChevronLeft size={18} />
                 </button>
                 <div>
-                  <strong>{anioActual}</strong>
+                  <strong>{anioVisible}</strong>
                   <span>Selecciona un mes</span>
                 </div>
-                <span className="year-lock">Año actual</span>
               </div>
 
               <div className="month-grid">
@@ -580,7 +589,7 @@ function SelectorFecha({ value, onChange, fechaMaxima }) {
           )}
 
           <div className="calendar-footer">
-            <span>Fechas disponibles de {anioActual}</span>
+            <span>Fechas disponibles de {anioVisible}</span>
           </div>
         </div>
       )}
@@ -3793,7 +3802,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
             </div>
 
             <CajaTurno operador={user.id} administrador SelectorOpcion={SelectorOpcion} />
-            <CierreEfectivo />
+            <CierreEfectivo SelectorFecha={SelectorFecha} />
 
             {mostrarNuevoProducto && (
               <div className="content-card form-card daily-product-form">
@@ -4095,13 +4104,10 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                     <div>
                       {formularioRenovacion.fechaInicioManual && <label>
                         Inicio de la membresía
-                        <input type="date" value={formularioRenovacion.fechaInicioManual}
-                          min={clienteRenovando.vencimiento || undefined} max={fechaPagoRenovacion} required
-                          onChange={evento => {
-                            const fechaInicioManual = evento.target.value
-                            setFormularioRenovacion(actual => ({ ...actual, fechaInicioManual,
-                              promocion: fechaInicioManual ? actual.promocion : '' }))
-                          }} />
+                        <SelectorFecha value={formularioRenovacion.fechaInicioManual}
+                          fechaMinima={clienteRenovando.vencimiento} fechaMaxima={fechaPagoRenovacion}
+                          etiqueta="Inicio de la membresía" enFlujo
+                          onChange={fechaInicioManual => setFormularioRenovacion(actual => ({ ...actual, fechaInicioManual }))} />
                       </label>}
                       <button type="button" className="cancel-button" onClick={() => setFormularioRenovacion(actual => ({
                         ...actual,
@@ -4233,14 +4239,14 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                 {aviso.vigenciaGuardada && <p role="status">Vigencia actualizada. El recibo usará estas fechas.</p>}
                 {aviso.inicioEdicion != null ? (
                   <form onSubmit={guardarVigenciaRecibo}>
-                    <label className="renewal-form" style={{ display: 'block' }}>
-                      Nuevo inicio de la membresía
-                      <input type="date" required value={aviso.inicioEdicion} disabled={guardandoVigencia}
-                        onChange={evento => {
-                          const inicioEdicion = evento.target.value
-                          setAviso(actual => ({ ...actual, inicioEdicion }))
-                        }} />
-                    </label>
+                    <div className="renewal-form" style={{ display: 'block' }}>
+                      <span>Nuevo inicio de la membresía</span>
+                      <SelectorFecha value={aviso.inicioEdicion} disabled={guardandoVigencia}
+                        fechaMaxima={aviso.registro.fechaInicio > aviso.registro.fechaPago
+                          ? aviso.registro.fechaInicio : aviso.registro.fechaPago}
+                        etiqueta="Nuevo inicio de la membresía" enFlujo
+                        onChange={inicioEdicion => setAviso(actual => ({ ...actual, inicioEdicion }))} />
+                    </div>
                     <p className="modal-description">El vencimiento se recalcula según la duración del plan.</p>
                     <div className="modal-actions">
                       <button type="button" className="modal-cancel-button" disabled={guardandoVigencia}

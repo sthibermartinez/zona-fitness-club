@@ -4,7 +4,7 @@ import { supabase } from './supabase'
 const moneda = monto => `Q${Number(monto).toFixed(2)}`
 const fechaLocal = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guatemala', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 
-export default function CierreEfectivo() {
+export default function CierreEfectivo({ SelectorFecha }) {
   const [fecha, setFecha] = useState(fechaLocal)
   const [turnos, setTurnos] = useState([])
   const [turno, setTurno] = useState('')
@@ -76,7 +76,14 @@ export default function CierreEfectivo() {
     <summary><strong>Cierre de efectivo por turno</strong></summary>
     <p>Selecciona un turno que ya cerraste en Asistencia.</p>
     <div className="form-grid">
-      <label>Fecha<input type="date" value={fecha} disabled={ocupado} onChange={e => { setFecha(e.target.value); setTurnos([]); elegir('') }} /></label>
+      <div><span>Fecha</span>
+        <SelectorFecha value={fecha} disabled={ocupado} etiqueta="Fecha del cierre"
+          onChange={nuevaFecha => {
+            setFecha(nuevaFecha)
+            setTurnos([])
+            elegir('')
+          }} />
+      </div>
       <label>Turno cerrado<select value={turno} disabled={ocupado} onChange={e => elegir(e.target.value)}>
         <option value="">Selecciona un turno</option>
         {turnos.map(item => <option value={item.id} key={item.id}>Turno {item.numero}</option>)}
