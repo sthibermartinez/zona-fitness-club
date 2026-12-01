@@ -160,7 +160,7 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
 
       let consultaAsistencias = supabase
         .from('asistencias')
-        .select('id, cliente_id, cliente_nombre, turno_id, instructor_id, fecha, hora, autorizada_por, nota, turnos(numero)')
+        .select('id, cliente_id, cliente_nombre, turno_id, instructor_id, fecha, hora, autorizada_por, nota, tipo, turnos(numero)')
 
       if (periodo === OPCION_DIA) {
         consultaTurnos = consultaTurnos.eq('fecha', fecha)
@@ -172,7 +172,6 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
       }
 
       if (instructorId) {
-        consultaTurnos = consultaTurnos.eq('abierto_por', instructorId)
         consultaAsistencias = consultaAsistencias.eq('instructor_id', instructorId)
       }
 
@@ -477,7 +476,7 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
         <div className="promo-list-heading">
           <div>
             <h3>Turnos</h3>
-            <p>Horarios de apertura y cierre, e instructor responsable de cada turno.</p>
+            <p>Horarios y responsable de apertura. El filtro de instructor se aplica a las asistencias.</p>
           </div>
           <span className="promo-total">{filasTurnos.length} turnos</span>
         </div>
@@ -579,6 +578,9 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
                   <tr key={asistencia.id}>
                     <td>
                       <strong>{asistencia.cliente_nombre}</strong>
+                      {asistencia.tipo === 'visita' && <small className="client-promo-label">
+                        {asistencia.nota === 'Visita con membresía vencida' ? 'Visita pagada · membresía vencida' : 'Visita'}
+                      </small>}
                       {asistencia.autorizada_por && (
                         <small className="client-promo-label">
                           Autorizada por el administrador{asistencia.nota ? `: ${asistencia.nota}` : ''}

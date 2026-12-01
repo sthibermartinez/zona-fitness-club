@@ -47,3 +47,20 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Controles de recepción y acceso en pantallas táctiles, también en horizontal. */
+@media (pointer: coarse) {
+  .login-card input,
+  .pi-pantalla :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+    font-size: 16px;
+  }
+
+  .login-card button[type="submit"],
+  .pi-pantalla :is(.primary-button, .cancel-button, .pi-recepcion select, .custom-select-option) {
+    min-height: 44px;
+  }
+
+  .pi-usuario-nombre {
+    overflow-wrap: anywhere;
+  }
+}

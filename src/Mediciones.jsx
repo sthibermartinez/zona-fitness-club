@@ -66,6 +66,9 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
   const [cargando, setCargando] = useState(false)
   const [errorHistorial, setErrorHistorial] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [editando, setEditando] = useState(null)
+  const [porEliminar, setPorEliminar] = useState(null)
+  const [revisionCarpetas, setRevisionCarpetas] = useState(0)
   const [fichaEnvio, setFichaEnvio] = useState(null)
   const [detalle, setDetalle] = useState(null)
   const enCurso = useRef(false)
@@ -97,12 +100,12 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
   useEffect(() => {
     let vigente = true
     leerMediciones(() => supabase.from('mediciones_corporales')
-      .select('cliente_id,nombre_persona,telefono_persona').order('creado_en', { ascending: false }).order('id'))
+      .select('cliente_id,nombre_persona,telefono_persona').is('eliminada_en', null).order('creado_en', { ascending: false }).order('id'))
       .then(filas => {
         if (!vigente) return
-        setCarpetas(actual => {
+        setCarpetas(() => {
           const porId = new Map()
-          for (const fila of [...actual, ...filas]) {
+          for (const fila of filas) {
             const anterior = porId.get(fila.cliente_id)
             if (!anterior || (!anterior.nombre_persona && fila.nombre_persona)) porId.set(fila.cliente_id, fila)
           }
@@ -111,13 +114,13 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
       })
       .catch(() => { if (vigente) setErrorCarpetas('No se pudieron consultar las carpetas guardadas.') })
     return () => { vigente = false }
-  }, [])
+  }, [revisionCarpetas])
 
   useEffect(() => {
     if (!clienteId) return
     let vigente = true
     leerMediciones(() => supabase.from('mediciones_corporales').select(estados)
-      .eq('cliente_id', clienteId).order('fecha', { ascending: false }).order('creado_en', { ascending: false }).order('id'))
+      .eq('cliente_id', clienteId).is('eliminada_en', null).order('fecha', { ascending: false }).order('creado_en', { ascending: false }).order('id'))
       .then(filas => {
         if (!vigente) return
         setHistorial(actual => [...actual, ...filas.filter(fila => !actual.some(item => item.id === fila.id))]
@@ -154,6 +157,8 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
     carpetaNueva.current = iniciarNueva ? crypto.randomUUID() : null
     setHistorial([])
     setDetalle(null)
+    setEditando(null)
+    setPorEliminar(null)
     setFichaEnvio(null)
     setDatos(inicial)
     setFecha(hoy())
@@ -193,6 +198,7 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
       setPendiente(null)
       setHistorial(actual => [data, ...actual.filter(item => item.id !== data.id)].sort((a, b) => b.fecha.localeCompare(a.fecha)))
       setCarpetas(actual => actual.some(item => item.cliente_id === data.cliente_id) ? actual : [data, ...actual])
+      setRevisionCarpetas(actual => actual + 1)
       if (clienteId !== data.cliente_id) {
         setCargando(true)
         setClienteId(data.cliente_id)
@@ -212,9 +218,62 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
     }
   }
 
+  function editar(fila) {
+    setEditando(fila)
+    setFecha(fila.fecha)
+    setDatos({ ...inicial, ...fila.datos })
+    setError('')
+    setMensaje('')
+    document.getElementById('titulo-medicion-edicion')?.scrollIntoView({ block: 'start' })
+  }
+
+  async function administrar(accion, fila) {
+    if (!administrador || pendiente || enCurso.current) return
+    enCurso.current = true
+    setGuardando(true)
+    setError('')
+    setErrorHistorial('')
+    setMensaje('')
+    try {
+      const { data, error } = await supabase.rpc('administrar_medicion', {
+        p_id: fila.id, p_accion: accion, p_fecha_anterior: fila.fecha, p_datos_anteriores: fila.datos,
+        ...(accion === 'editar' && { p_fecha: fecha, p_datos: datos })
+      })
+      if (error) throw error
+      if (accion === 'editar') {
+        setHistorial(actual => actual.map(item => item.id === fila.id ? data : item)
+          .sort((a, b) => b.fecha.localeCompare(a.fecha)))
+        setDetalle(actual => actual?.id === fila.id ? data : actual)
+      } else {
+        setHistorial(actual => actual.filter(item => item.id !== fila.id))
+        setDetalle(actual => actual?.id === fila.id ? null : actual)
+        if (historial.length === 1) setClienteId('')
+        setPorEliminar(null)
+        setRevisionCarpetas(actual => actual + 1)
+      }
+      if (accion === 'editar' || editando?.id === fila.id) {
+        setEditando(null)
+        setFecha(hoy())
+        setDatos(inicial)
+      }
+      setMensaje(accion === 'editar' ? 'Cambios guardados en la medición.' : 'Medición eliminada.')
+    } catch (error) {
+      const texto = error.code === 'PGRST202' ? 'Instala la actualización de Mediciones en Supabase.' : error.message
+      setError(texto || 'No se pudo guardar el cambio.')
+    } finally {
+      enCurso.current = false
+      setGuardando(false)
+    }
+  }
+
   function guardar(evento) {
     evento.preventDefault()
-    if (!mostrarFicha || pendiente || enCurso.current || !turnoActivo) return
+    if (!mostrarFicha || pendiente || enCurso.current) return
+    if (editando) {
+      administrar('editar', editando)
+      return
+    }
+    if (!turnoActivo) return
     const nombre = persona.nombre.trim().replace(/\s+/g, ' ')
     if (nueva && (!/^[\p{L}][\p{L} .’'-]* [\p{L}][\p{L}.’'-]* [\p{L}][\p{L}.’'-]*$/u.test(nombre) || !/^\d{8}$/.test(persona.telefono))) {
       setError('Escribe un nombre y dos apellidos, y un teléfono de 8 dígitos.')
@@ -242,6 +301,20 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
         <Plus size={16} /> Agregar medición
       </button>}
     </div>
+    {mensaje && <p role="status">{mensaje}</p>}
+    {porEliminar && <div className="modal-overlay">
+      <div className="confirmation-modal" role="alertdialog" aria-modal="true" aria-labelledby="eliminar-medicion-titulo">
+        <h2 id="eliminar-medicion-titulo">¿Eliminar esta medición?</h2>
+        <p className="modal-description">{tituloMedicion(porEliminar.fecha)} de {cliente?.nombre}. El cobro queda registrado en caja.</p>
+        {error && <p role="alert">{error}</p>}
+        <div className="modal-actions">
+          <button type="button" className="modal-cancel-button" autoFocus disabled={guardando}
+            onClick={() => { setPorEliminar(null); setError('') }}>Cancelar</button>
+          <button type="button" className="modal-delete-button" disabled={guardando}
+            onClick={() => administrar('eliminar', porEliminar)}>{guardando ? 'Eliminando…' : 'Eliminar medición'}</button>
+        </div>
+      </div>
+    </div>}
     {fichaEnvio && <FichaMedicion key={fichaEnvio.id} ficha={fichaEnvio} medidas={circunferencias}
       cerrar={() => setFichaEnvio(null)} />}
     {pendiente && <div className="content-card">
@@ -289,7 +362,7 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
             </div>
           </section>}
           <section className="mediciones-bloque">
-          <h3>Datos de la medición</h3>
+          <h3 id="titulo-medicion-edicion">{editando ? 'Editar medición' : 'Datos de la medición'}</h3>
           <div className="form-grid">
             <div className="mediciones-selector"><span>Fecha de medición</span><SelectorFecha value={fecha} onChange={setFecha} fechaMaxima={hoy()} /></div>
             {campo('edad', 'Edad (años)', { min: 10, max: 120, step: 1, required: true })}
@@ -369,7 +442,7 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
               <p>El IMC juvenil se interpreta por edad y sexo. Para estimar la grasa, completa la estatura, el sexo y la medida de cintura sobre el hueso de la cadera.</p>
             )}
           </section>
-          <section className="mediciones-bloque">
+          {!editando && <section className="mediciones-bloque">
             <h3>Cobro de la medición</h3>
             <div className="form-grid">
               {administrador && <SelectorMedicion SelectorOpcion={SelectorOpcion}
@@ -381,12 +454,19 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
             </div>
             {errorTurnos && <p role="alert">{errorTurnos}</p>}
             {!turnoActivo && <p>{administrador ? 'Selecciona un turno abierto de hoy para cobrar.' : 'Abre el turno en Asistencia y caja para poder cobrar.'}</p>}
-          </section>
-          <div className="form-buttons"><button type="submit" className="primary-button" disabled={guardando || !turnoActivo}>
-            <Save size={16} /> Guardar y cobrar · Q35
-          </button></div>
-          {mensaje && <p role="status">{mensaje}</p>}
-          {error && <p role="alert">{error}</p>}
+          </section>}
+          <div className="form-buttons">
+            {editando && <button type="button" className="cancel-button" disabled={guardando} onClick={() => {
+              setEditando(null)
+              setFecha(hoy())
+              setDatos(inicial)
+              setError('')
+            }}>Cancelar edición</button>}
+            <button type="submit" className="primary-button" disabled={guardando || (!editando && !turnoActivo)}>
+              <Save size={16} /> {editando ? 'Guardar cambios' : 'Guardar y cobrar · Q35'}
+            </button>
+          </div>
+          {error && !porEliminar && <p role="alert">{error}</p>}
         </form>
       </div>
       {cliente && <div className="content-card">
@@ -406,6 +486,11 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
                 <button type="button" className="cancel-button" onClick={() =>
                   setFichaEnvio({ ...fila, nombre: cliente.nombre, telefono: cliente.telefono })
                 }>Compartir resultado</button>
+                {administrador && <>
+                  <button type="button" className="cancel-button" disabled={guardando} onClick={() => editar(fila)}>Editar</button>
+                  <button type="button" className="promo-delete-expanded" disabled={guardando}
+                    onClick={() => { setError(''); setPorEliminar(fila) }}>Eliminar</button>
+                </>}
               </td></tr>
           })}</tbody>
         </table></div>}
