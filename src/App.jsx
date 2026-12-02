@@ -3,6 +3,7 @@ import { tipoPaqueteNavidad, precioNavidad, promocionDisponible, registrarPaquet
 import Mediciones from './Mediciones'
 import CorteCaja from './CorteCaja'
 import { cargarReporteMensual, resumirAsistencia } from './datosReporteMensual'
+import { calcularCicloMensual, diaDelMes, sumarMesesCalendario } from './vigenciaMembresia'
 import { Fragment, useState, useEffect, useRef } from 'react'
 import {
   LayoutDashboard, Users, CalendarCheck, CreditCard, Ruler,
@@ -91,7 +92,7 @@ function diferenciaDias(fechaDesde, fechaHasta) {
 
 function calcularVencimiento(fecha, tipo) {
   if (!fecha) return ''
-  if (tipo === 'Mensual') return sumarDias(fecha, 30)
+  if (tipo === 'Mensual') return sumarMesesCalendario(fecha, 1)
   // El día de pago cuenta como el día 1: 15 días en total = fecha de pago + 14
   if (tipo === 'Quincenal') return sumarDias(fecha, 14)
   return ''
@@ -1022,12 +1023,23 @@ useEffect(() => {
   const ingresosMesTotal = ingresosMes + ingresosVentasDiariasMes
 
   const fechaPagoRenovacion = formularioRenovacion.fechaPago || obtenerFecha()
-  const inicioRenovacionNormal = clienteRenovando
+  const inicioRenovacionAnterior = clienteRenovando
     ? formularioRenovacion.modalidad === 'anticipado' &&
       clienteRenovando.vencimiento >= obtenerFecha()
       ? sumarDias(clienteRenovando.vencimiento, 1)
       : formularioRenovacion.fechaInicioManual || fechaPagoRenovacion
     : fechaPagoRenovacion
+
+  const cicloMensual = formularioRenovacion.tipo === 'Mensual' && clienteRenovando
+    ? calcularCicloMensual({
+        fechaPago: fechaPagoRenovacion,
+        inicioAlternativo: inicioRenovacionAnterior,
+        inicioManual: formularioRenovacion.modalidad === 'anticipado' ? '' : formularioRenovacion.fechaInicioManual,
+        anterior: obtenerUltimaMembresia(clienteRenovando),
+        reactivacion: clienteRenovando.activo === false
+      })
+    : null
+  const inicioRenovacionNormal = cicloMensual?.fechaInicio ?? inicioRenovacionAnterior
 
   const promocionesDisponiblesRenovacion = clienteRenovando
     ? promociones.filter(promo => promocionDisponible(promo, formularioRenovacion.tipo,
@@ -1043,7 +1055,7 @@ useEffect(() => {
     ? (renovacionNavidena ? precioNavidad : promocionRenovacion.precio)
     : formularioRenovacion.tipo === 'Mensual' ? '200' : '125'
 
-  const fechaFinRenovacion = paqueteRenovacion?.fechaFin ?? calcularVencimiento(
+  const fechaFinRenovacion = paqueteRenovacion?.fechaFin ?? cicloMensual?.fechaFin ?? calcularVencimiento(
     fechaInicioRenovacion,
     formularioRenovacion.tipo
   )
@@ -1615,19 +1627,25 @@ const nombreMesReporte = mesGenerado
     }
 
     if (clienteEditando) {
-      const nuevoVencimiento = calcularVencimiento(formulario.fechaInicio, formulario.tipo)
-
       setClientes(actuales =>
         actuales.map(cliente => {
           if (cliente.id !== clienteEditando) return cliente
 
           const historial = obtenerHistorial(cliente)
+          const ultimo = historial.at(-1)
+          const diaCobro = formulario.tipo === 'Mensual'
+            ? (ultimo?.tipo === 'Mensual' && formulario.fechaInicio === ultimo.fechaInicio && ultimo.diaCobro)
+              || diaDelMes(formulario.fechaInicio)
+            : null
+          const nuevoVencimiento = diaCobro ? sumarMesesCalendario(formulario.fechaInicio, 1, diaCobro)
+            : calcularVencimiento(formulario.fechaInicio, formulario.tipo)
           const historialActualizado = historial.map((registro, indice) =>
             indice === historial.length - 1
               ? {
                   ...registro,
                   fechaInicio: formulario.fechaInicio,
                   fechaFin: nuevoVencimiento,
+                  diaCobro,
                   tipo: formulario.tipo,
                   precio: precioFinal,
                   metodoPago: formulario.metodoPago,
@@ -1661,6 +1679,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
       fechaInicio: formulario.fechaInicio,
       fechaFin: fechaVencimiento,
       tipo: formulario.tipo,
+      ...(!paqueteAlta && formulario.tipo === 'Mensual' && { diaCobro: diaDelMes(formulario.fechaInicio) }),
       precio: precioCobrado,
       metodoPago: formulario.metodoPago,
       promocion: promocionSeleccionada?.nombre || '',
@@ -1763,7 +1782,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
       setAviso({
         tipo: 'fecha',
         titulo: 'Modalidad no disponible',
-        mensaje: 'Este cliente ya tiene su membresía vencida. La renovación debe comenzar desde el día del pago.'
+        mensaje: 'Este cliente ya tiene su membresía vencida. Elige Renovación normal.'
       })
       return
     }
@@ -1795,6 +1814,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
       ? registrarPaquete(clienteActual, promocionRenovacion, fechaPagoSeleccionada) : null
     const fechaInicio = paqueteConfirmado?.fechaInicio ?? fechaInicioRenovacion
     const fechaFin = paqueteConfirmado?.fechaFin ?? fechaFinRenovacion
+    const vigenciaAnteriorHasta = fechaInicio > fechaPagoSeleccionada ? clienteActual.vencimiento : null
 
     const nuevoRegistro = {
       id: Date.now(),
@@ -1802,6 +1822,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
       fechaInicio,
       fechaFin,
       tipo: formularioRenovacion.tipo,
+      ...(!paqueteConfirmado && cicloMensual && { diaCobro: cicloMensual.diaCobro }),
       precio: precioRenovacion,
       metodoPago: formularioRenovacion.metodoPago,
       promocion: promocionRenovacion?.nombre || '',
@@ -1821,7 +1842,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
           ...cliente,
           fechaInicio,
           tipo: nuevoRegistro.tipo,
-          vigenciaAnteriorHasta: nuevoRegistro.vigenciaAnteriorHasta || null,
+          vigenciaAnteriorHasta: nuevoRegistro.vigenciaAnteriorHasta || vigenciaAnteriorHasta,
           precio: precioRenovacion,
           metodoPago: formularioRenovacion.metodoPago,
           promocion: promocionRenovacion?.nombre || '',
@@ -4282,7 +4303,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                         etiqueta="Nuevo inicio de la membresía" enFlujo
                         onChange={inicioEdicion => setAviso(actual => ({ ...actual, inicioEdicion }))} />
                     </div>
-                    <p className="modal-description">El vencimiento se recalcula según la duración del plan.</p>
+                    <p className="modal-description">El vencimiento se recalcula según el plan. Para corregir el vencimiento de una mensualidad, puedes guardar con la misma fecha de inicio.</p>
                     <div className="modal-actions">
                       <button type="button" className="modal-cancel-button" disabled={guardandoVigencia}
                         onClick={() => {
@@ -4298,7 +4319,8 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   <button className="modal-cancel-button" onClick={cerrarAviso}>
                     Cerrar
                   </button>
-                  {aviso.reciboPendiente && !aviso.cliente.archivado && ['Renovación en recepción', 'Reactivación en recepción'].includes(aviso.registro.modalidad) &&
+                  {aviso.reciboPendiente && !aviso.cliente.archivado && (['Renovación en recepción', 'Reactivación en recepción'].includes(aviso.registro.modalidad) ||
+                      (aviso.registro.modalidad === 'Inscripción inicial' && aviso.registro.tipo === 'Mensual')) &&
                     <button type="button" className="modal-cancel-button" disabled={generandoRecibo}
                       onClick={() => {
                         setErrorRecibo('')

@@ -37,13 +37,14 @@ function formatearFechaCorta(fecha) {
   return `${dia}/${mes}/${anio}`
 }
 
+const fechaLocal = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guatemala' }).format(new Date())
+
 // Resultado de la verificación de la membresía de un cliente
 function obtenerEstadoCliente(cliente) {
   if (!cliente.activo) return 'inactivo'
   if (!cliente.vencimiento) return 'pendiente'
   if (cliente.vigente) return 'vigente'
-  const hoy = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guatemala' }).format(new Date())
-  return cliente.vencimiento < hoy ? 'vencida' : 'pendiente'
+  return cliente.vencimiento < fechaLocal() ? 'vencida' : 'pendiente'
 }
 
 const ETIQUETAS_CLIENTE = {
@@ -622,7 +623,8 @@ useEffect(() => {
                     avisarVentaRegistrada(true)
                   }} />}
 
-                {['vencida', 'inactivo'].includes(estadoSeleccionado) && <RenovarRecepcion key={seleccionado.id}
+                {(['vencida', 'inactivo'].includes(estadoSeleccionado) ||
+                  (estadoSeleccionado === 'vigente' && seleccionado.vencimiento === fechaLocal())) && <RenovarRecepcion key={seleccionado.id}
                   cliente={seleccionado} turno={turno.turno_id} operador={perfil.id}
                   onCobro={registro => {
                     const actualizado = { ...seleccionado, activo: true, vigente: true, vencimiento: registro.fechaFin }
