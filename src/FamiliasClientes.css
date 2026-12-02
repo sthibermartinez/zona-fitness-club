@@ -170,9 +170,17 @@
   padding: 12px;
 }
 
-.familias-lista li div {
+.familias-lista li > div:first-child {
   display: grid;
   gap: 5px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.familias-lista-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.familias-lista-acciones button { min-height: 44px; }

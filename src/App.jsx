@@ -743,6 +743,8 @@ useEffect(() => {
   const [aviso, setAviso] = useState(null)
   const [eliminandoCliente, setEliminandoCliente] = useState(false)
   const [errorEliminarCliente, setErrorEliminarCliente] = useState('')
+  const [eliminandoFamilia, setEliminandoFamilia] = useState(false)
+  const [errorEliminarFamilia, setErrorEliminarFamilia] = useState('')
   const [generandoRecibo, setGenerandoRecibo] = useState(false)
   const [errorRecibo, setErrorRecibo] = useState('')
 
@@ -1027,6 +1029,9 @@ useEffect(() => {
   }
 
   const fichasClientes = clientes.filter(cliente => !cliente.eliminado)
+  const numeroPersonalOpcional = Boolean(clienteEditando && (
+    familiaDe(clienteEditando) || !fichasClientes.find(cliente => cliente.id === clienteEditando)?.telefono
+  ))
   const clientesDirectorio = fichasClientes.filter(cliente => !cliente.archivado)
   const clientesFiltrados = clientesDirectorio.filter(cliente =>
     `${cliente.nombre} ${cliente.telefono} ${familiaDe(cliente.id)?.telefono || ''}`.toLowerCase().includes(busqueda.toLowerCase())
@@ -2141,8 +2146,34 @@ const nombreMesReporte = mesGenerado
     setAviso(null)
   }
 
+  function solicitarEliminarFamilia(familia) {
+    setErrorEliminarFamilia('')
+    setAviso({ tipo: 'eliminarFamilia', familia })
+  }
+
+  async function confirmarEliminarFamilia() {
+    if (eliminandoFamilia || aviso?.tipo !== 'eliminarFamilia') return
+    const { familia } = aviso
+    setEliminandoFamilia(true)
+    setErrorEliminarFamilia('')
+    try {
+      const { error } = await supabase.rpc('eliminar_familia_cliente', {
+        p_id: familia.id, p_responsable: familia.responsable, p_telefono: familia.telefono,
+        p_integrantes: familia.integrantes
+      })
+      if (error) throw error
+      setFamilias(actuales => actuales.filter(item => item.id !== familia.id))
+      setAviso(null)
+    } catch (error) {
+      setErrorEliminarFamilia(error.code === 'PGRST202' ? 'Aplica en Supabase la actualización para eliminar familias.'
+        : error.message || 'No se pudo eliminar la familia. Intenta de nuevo.')
+    } finally {
+      setEliminandoFamilia(false)
+    }
+  }
+
   function cerrarAviso() {
-    if (eliminandoCliente) return
+    if (eliminandoCliente || eliminandoFamilia) return
     setAviso(null)
   }
 
@@ -2550,7 +2581,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
             </div>
 
             <FamiliasClientes clientes={clientesDirectorio} familias={familias} error={errorFamilias}
-              alGuardar={familia => setFamilias(actuales => [...actuales.filter(item => item.id !== familia.id), familia])} />
+              alSolicitarEliminar={solicitarEliminarFamilia} alGuardar={familia => setFamilias(actuales => [...actuales.filter(item => item.id !== familia.id), familia])} />
 
             {mostrarFormulario && (
               <div className="content-card form-card">
@@ -2602,7 +2633,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
                     {(!familiaAltaId || clienteEditando) && (
                       <label>
-                        {familiaDe(clienteEditando) ? 'Número personal (opcional)' : 'Número de celular'}
+                        {numeroPersonalOpcional ? 'Número personal (opcional)' : 'Número de celular'}
                         <input
                           type="tel"
                           inputMode="numeric"
@@ -2616,7 +2647,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                           maxLength={8}
                           pattern="[0-9]{8}"
                           title="Ingresa exactamente 8 números"
-                          required={!familiaDe(clienteEditando)}
+                          required={!numeroPersonalOpcional}
                         />
                       </label>
                     )}
@@ -4312,12 +4343,12 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
             aria-modal="true"
             aria-labelledby="modal-title"
           >
-            <button type="button" className="modal-close" disabled={guardandoVigencia || eliminandoCliente} onClick={cerrarAviso} aria-label="Cerrar aviso">
+            <button type="button" className="modal-close" disabled={guardandoVigencia || eliminandoCliente || eliminandoFamilia} onClick={cerrarAviso} aria-label="Cerrar aviso">
               <X size={19} />
             </button>
 
             <div className={`modal-icon ${
-              aviso.tipo === 'eliminar' || aviso.tipo === 'eliminarPromocion'
+              aviso.tipo === 'eliminar' || aviso.tipo === 'eliminarPromocion' || aviso.tipo === 'eliminarFamilia'
                 ? 'modal-icon-danger'
                 : 'modal-icon-warning'
             }`}>
@@ -4502,6 +4533,30 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   <button className="modal-cancel-button" disabled={eliminandoCliente} onClick={cerrarAviso}>Cancelar</button>
                   <button className="modal-delete-button" disabled={eliminandoCliente} onClick={confirmarEliminar}>
                     <Trash2 size={16} /> {eliminandoCliente ? 'Eliminando…' : 'Sí, eliminar'}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {aviso.tipo === 'eliminarFamilia' && (
+              <>
+                <h2 id="modal-title">¿Eliminar esta familia?</h2>
+                <p className="modal-description">
+                  Se quitará el grupo y su WhatsApp compartido. Cada integrante conservará su ficha, membresía y pagos.
+                  Los integrantes sin número personal quedarán sin un teléfono de contacto.
+                </p>
+                <div className="modal-client-info">
+                  <span>FAMILIA SELECCIONADA</span>
+                  <strong>{aviso.familia.responsable}</strong>
+                  <small>{aviso.familia.telefono}</small>
+                </div>
+                {errorEliminarFamilia && <p className="modal-description" role="alert">{errorEliminarFamilia}</p>}
+                <div className="modal-actions">
+                  <button type="button" className="modal-cancel-button" disabled={eliminandoFamilia} onClick={cerrarAviso} autoFocus>
+                    Cancelar
+                  </button>
+                  <button type="button" className="modal-delete-button" disabled={eliminandoFamilia} onClick={confirmarEliminarFamilia}>
+                    <Trash2 size={16} /> {eliminandoFamilia ? 'Eliminando…' : 'Sí, eliminar familia'}
                   </button>
                 </div>
               </>

@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { ChevronDown, HelpCircle, Plus, Search, Users } from 'lucide-react'
+import { ChevronDown, HelpCircle, Plus, Search, Trash2, Users } from 'lucide-react'
 import { supabase } from './supabase'
 import './FamiliasClientes.css'
 
 const nuevaFamilia = { responsable: '', telefono: '', integrantes: [] }
 const normalizarBusqueda = texto => texto.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
 
-export default function FamiliasClientes({ clientes, familias, error: errorCarga, alGuardar }) {
+export default function FamiliasClientes({ clientes, familias, error: errorCarga, alGuardar, alSolicitarEliminar }) {
   const [original, setOriginal] = useState(null)
   const [formulario, setFormulario] = useState(null)
   const [busqueda, setBusqueda] = useState('')
@@ -79,6 +79,7 @@ export default function FamiliasClientes({ clientes, familias, error: errorCarga
           <li>Busca y marca las fichas de los familiares, una por una. Pulsa <strong>Guardar familia</strong>. Cada persona conserva sus pagos, promoción, vencimiento y asistencias.</li>
           <li>En recepción, escribe el teléfono familiar en <strong>Registrar asistencia</strong> y elige a la persona por su nombre.</li>
           <li>Para añadir a alguien que ya tiene ficha o cambiar el WhatsApp, pulsa <strong>Editar familia</strong>. Para un cliente nuevo, elige <strong>Vincular a una familia existente</strong> en <strong>Agregar cliente</strong> o durante la inscripción en recepción.</li>
+          <li>Para quitar el grupo, pulsa <strong>Eliminar familia</strong>. Cada integrante conserva su ficha y vuelve a usar su número personal, si tiene uno.</li>
           <li>Al abrir un recibo o recordatorio de un integrante, revisa el contacto familiar antes de enviarlo por WhatsApp.</li>
         </ol>
       </details>
@@ -141,8 +142,14 @@ export default function FamiliasClientes({ clientes, familias, error: errorCarga
               <span>{familia.telefono}</span>
               <small>{familia.integrantes.map(id => clientePorId.get(id)?.nombre).filter(Boolean).join(', ') || 'Sin integrantes'}</small>
             </div>
-            <button type="button" className="cancel-button"
-              aria-label={`Editar familia de ${familia.responsable}`} onClick={() => abrir(familia)}>Editar familia</button>
+            <div className="familias-lista-acciones">
+              <button type="button" className="cancel-button"
+                aria-label={`Editar familia de ${familia.responsable}`} onClick={() => abrir(familia)}>Editar familia</button>
+              <button type="button" className="promo-delete-expanded"
+                aria-label={`Eliminar familia de ${familia.responsable}`} onClick={() => alSolicitarEliminar(familia)}>
+                <Trash2 size={16} aria-hidden="true" /> Eliminar familia
+              </button>
+            </div>
           </li>)}
         </ul>
       ) : <p>Todavía no hay familias vinculadas.</p>)}
