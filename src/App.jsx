@@ -200,7 +200,8 @@ async function crearImagenRecibo(registro, nombreCliente) {
   const esInscripcion = registro.modalidad === 'Inscripción inicial'
   const filas = [
     ['CLIENTE', nombreCliente],
-    ['CONCEPTO', obtenerConceptoRecibo(registro)],
+    ['CONCEPTO', registro.pagoAnticipado
+      ? `${obtenerConceptoRecibo(registro)} · Pago anticipado` : obtenerConceptoRecibo(registro)],
     esInscripcion && registro.tipo !== tipoPaqueteNavidad
       ? ['FECHA DE INSCRIPCIÓN', formatearFecha(registro.fechaInicio)]
       : ['FECHA DE PAGO', formatearFecha(registro.fechaPago || registro.fechaInicio)],
@@ -3453,7 +3454,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                             {pago.cobradoEn && <small className="client-promo-label">{new Date(pago.cobradoEn).toLocaleTimeString('es-GT', { timeZone: 'America/Guatemala' })}</small>}
                           </td>
                           <td>
-                            {pago.modalidad || 'Membresía'}
+                            {pago.pagoAnticipado ? 'Renovación anticipada' : pago.modalidad || 'Membresía'}
                             <small className="client-promo-label">
                               {pago.tipo} · hasta {formatearFecha(pago.fechaFin)}
                             </small>

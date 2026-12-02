@@ -122,7 +122,7 @@ function InstruccionesInstructores() {
         <summary>Inscribir, renovar o reactivar una membresía</summary>
         <ol>
           <li>Para una inscripción, pulsa <strong>Inscribir cliente nuevo</strong> y completa el nombre y el teléfono. Si ya tiene ficha, búscala primero.</li>
-          <li>En la ficha, pulsa <strong>Renovar membresía</strong> si está vencida o <strong>Reactivar membresía</strong> si está inactiva.</li>
+          <li>Si sigue vigente y el cliente paga antes del vencimiento, pulsa <strong>Renovar por anticipado</strong>. Si está vencida, pulsa <strong>Renovar membresía</strong>. Si está inactiva, pulsa <strong>Reactivar membresía</strong>.</li>
           <li>Elige el plan y la promoción si corresponde. Revisa las fechas y el total, incluida la inscripción o reinscripción cuando aplique. En una inscripción, selecciona el método de pago. Confirma después de recibir el pago.</li>
           <li>El recibo queda pendiente para que Administración lo envíe.</li>
         </ol>
@@ -392,6 +392,8 @@ useEffect(() => {
   }
 
   const estadoSeleccionado = seleccionado ? obtenerEstadoCliente(seleccionado) : null
+  const renovacionProgramada = seleccionado?.renovacion_programada
+  const pagoAnticipado = estadoSeleccionado === 'vigente' && seleccionado.vencimiento > fechaLocal()
 
   if (turnoTerminado) {
     return <PantallaAcceso titulo="Turno terminado"
@@ -709,16 +711,28 @@ useEffect(() => {
                     avisarVentaRegistrada(true)
                   }} />}
 
-                {(['vencida', 'inactivo'].includes(estadoSeleccionado) ||
-                  (estadoSeleccionado === 'vigente' && seleccionado.vencimiento === fechaLocal())) && <RenovarRecepcion key={seleccionado.id}
-                  cliente={seleccionado} turno={turno.turno_id} operador={perfil.id} SelectorOpcion={SelectorOpcion}
-                  onCobro={registro => {
-                    const actualizado = { ...seleccionado, activo: true, vigente: true, vencimiento: registro.fechaFin }
-                    setSeleccionado(actual => actual?.id === seleccionado.id ? actualizado : actual)
-                    setResultados(actuales => actuales.map(cliente => cliente.id === actualizado.id ? actualizado : cliente))
-                    setMensajeExito('Pago registrado. El recibo quedó pendiente en Administración.')
-                    consultarTurno()
-                  }} />}
+                {renovacionProgramada && <p className="pi-alerta" role="status">
+                  Renovación programada para el {formatearFechaCorta(renovacionProgramada)}.
+                </p>}
+
+                {(renovacionProgramada || ['vencida', 'inactivo', 'vigente'].includes(estadoSeleccionado)) &&
+                  <RenovarRecepcion key={seleccionado.id}
+                    cliente={seleccionado} turno={turno.turno_id} operador={perfil.id} SelectorOpcion={SelectorOpcion}
+                    anticipado={pagoAnticipado} bloqueado={Boolean(renovacionProgramada)}
+                    onCobro={registro => {
+                      const programada = registro.fechaInicio > fechaLocal() ? registro.fechaInicio : null
+                      const actualizado = {
+                        ...seleccionado, activo: true, vigente: programada ? seleccionado.vigente : true,
+                        vencimiento: programada ? registro.vigenciaActualHasta || seleccionado.vencimiento : registro.fechaFin,
+                        renovacion_programada: programada
+                      }
+                      setSeleccionado(actual => actual?.id === seleccionado.id ? actualizado : actual)
+                      setResultados(actuales => actuales.map(cliente => cliente.id === actualizado.id ? actualizado : cliente))
+                      setMensajeExito(registro.pagoAnticipado
+                        ? 'Pago anticipado registrado. El recibo quedó pendiente en Administración.'
+                        : 'Pago registrado. El recibo quedó pendiente en Administración.')
+                      consultarTurno()
+                    }} />}
 
                 <button
                   type="button"

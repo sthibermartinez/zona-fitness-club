@@ -6,7 +6,7 @@ const fecha = valor => valor.split('-').reverse().join('/')
 const moneda = valor => `Q${Number(valor).toFixed(2)}`
 const metodosInscripcion = ['Efectivo', 'Tarjeta', 'Transferencia']
 
-export default function RenovarRecepcion({ cliente, turno, operador, onCobro, SelectorOpcion, nombreInicial = '' }) {
+export default function RenovarRecepcion({ cliente, turno, operador, onCobro, SelectorOpcion, nombreInicial = '', anticipado = false, bloqueado = false }) {
   const alta = !cliente
   const reactivar = cliente?.activo === false
   const clienteId = cliente?.id ?? null
@@ -48,7 +48,7 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
   }, [abierto, alta, usarFamilia, telefonoFamiliar, pendiente])
 
   useEffect(() => {
-    if (!abierto || pendiente) return
+    if (!abierto || pendiente || bloqueado) return
     let activo = true
     setPrevia(null)
     setError('')
@@ -56,6 +56,7 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
     const temporizador = setTimeout(() => {
       supabase.rpc('renovar_en_recepcion', {
         p_cliente: clienteId === null ? null : String(clienteId), p_tipo: tipo, p_promocion_id: promocion || null,
+        ...(anticipado && { p_anticipado: true }),
         ...(alta && { p_nombre: nombreLimpio, p_telefono: telefono, p_metodo: metodo, ...(familiaId && { p_familia: familiaId }) })
       }).then(({ data, error }) => {
         if (!activo) return
@@ -68,12 +69,13 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
       })
     }, alta ? 300 : 0)
     return () => { activo = false; clearTimeout(temporizador) }
-  }, [abierto, alta, clienteId, datosValidos, nombreLimpio, telefono, tipo, promocion, metodo, familiaId, pendiente])
+  }, [abierto, alta, clienteId, datosValidos, nombreLimpio, telefono, tipo, promocion, metodo, familiaId, anticipado, bloqueado, pendiente])
 
   async function cobrar() {
-    if (ocupado.current || (!pendiente && (!previa || !turno || !datosValidos))) return
+    if (ocupado.current || (!pendiente && (!previa || !turno || !datosValidos || bloqueado))) return
     const datos = pendiente || { p_operacion: crypto.randomUUID(), p_cliente: clienteId === null ? null : String(clienteId), p_tipo: tipo,
       p_promocion_id: promocion || null, p_turno: turno, p_previa: previa,
+      ...(anticipado && { p_anticipado: true }),
       ...(alta && { p_nombre: nombreLimpio, p_telefono: telefono, p_metodo: metodo, ...(familiaId && { p_familia: familiaId }) }) }
     try { sessionStorage.setItem(clave, JSON.stringify(datos)) } catch {
       setError('Habilita el almacenamiento de esta pestaña para poder confirmar el cobro.')
@@ -109,6 +111,8 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
     }
   }
 
+  if (bloqueado && !pendiente) return null
+
   const cotizacion = pendiente?.p_previa || previa
   return <div className="pi-verificacion pi-recepcion">
     {!abierto && !pendiente ? <button type="button" className="pi-boton pi-boton-primario"
@@ -122,7 +126,7 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
           setEstadoFamilia('')
         }
         setAbierto(true)
-      }}>{alta ? 'Inscribir cliente nuevo' : reactivar ? 'Reactivar membresía' : 'Renovar membresía'}</button> : <>
+      }}>{alta ? 'Inscribir cliente nuevo' : reactivar ? 'Reactivar membresía' : anticipado ? 'Renovar por anticipado' : 'Renovar membresía'}</button> : <>
       {!pendiente && <>
         {alta && <>
           <label>Nombre y dos apellidos
@@ -195,10 +199,11 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
         {cotizacion.cuotaInscripcion > 0 && <p>{cotizacion.reactivacion ? 'Reinscripción' : 'Inscripción'} · {moneda(cotizacion.cuotaInscripcion)}</p>}
         <p>{cotizacion.metodoPago || 'Efectivo'} · <strong>{moneda(cotizacion.precio)}</strong></p>
         <p>Fecha del pago · {fecha(cotizacion.fechaPago)}</p>
-        <p>Vigencia · {fecha(cotizacion.fechaInicio)} al {fecha(cotizacion.fechaFin)}</p>
+        {cotizacion.vigenciaActualHasta && <p>Vigencia actual hasta el {fecha(cotizacion.vigenciaActualHasta)}</p>}
+        <p>{cotizacion.pagoAnticipado ? 'Nueva vigencia' : 'Vigencia'} · {fecha(cotizacion.fechaInicio)} al {fecha(cotizacion.fechaFin)}</p>
       </>}
       <button type="button" className="pi-boton pi-boton-primario" disabled={confirmando || (!pendiente && (!previa || !turno || !datosValidos))}
-        onClick={cobrar}>{confirmando ? 'Confirmando…' : pendiente ? 'Reintentar cobro' : alta ? 'Inscribir y confirmar pago' : reactivar ? 'Reactivar y confirmar pago' : 'Confirmar pago en efectivo'}</button>
+        onClick={cobrar}>{confirmando ? 'Confirmando…' : pendiente ? 'Reintentar cobro' : alta ? 'Inscribir y confirmar pago' : reactivar ? 'Reactivar y confirmar pago' : anticipado ? 'Confirmar pago anticipado' : 'Confirmar pago en efectivo'}</button>
       {!pendiente && <button type="button" className="pi-boton pi-boton-secundario" onClick={() => setAbierto(false)}>Cancelar</button>}
     </>}
     {error && <p className="pi-error" role="alert">{error}</p>}
