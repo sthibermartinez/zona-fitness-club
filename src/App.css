@@ -2093,29 +2093,29 @@ tbody tr:hover {
 
 /* Menús desplegables */
 
-.dark-mode .custom-select-trigger,
-.dark-mode .custom-select-options {
+:is(.dark-mode, .pi-oscuro) .custom-select-trigger,
+:is(.dark-mode, .pi-oscuro) .custom-select-options {
   background: #292929;
   color: #f5f5f5;
   border-color: #444;
 }
 
-.dark-mode .custom-select-trigger:hover,
-.dark-mode .custom-select-trigger.select-open {
+:is(.dark-mode, .pi-oscuro) .custom-select-trigger:hover,
+:is(.dark-mode, .pi-oscuro) .custom-select-trigger.select-open {
   background: #333;
   border-color: #f5c400;
 }
 
-.dark-mode .custom-select-option {
+:is(.dark-mode, .pi-oscuro) .custom-select-option {
   color: #ddd;
 }
 
-.dark-mode .custom-select-option:hover {
+:is(.dark-mode, .pi-oscuro) .custom-select-option:hover {
   background: #393325;
   color: #fff;
 }
 
-.dark-mode .custom-select-option.option-selected {
+:is(.dark-mode, .pi-oscuro) .custom-select-option.option-selected {
   background: #514719;
   color: #f5c400;
 }

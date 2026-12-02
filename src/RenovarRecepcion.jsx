@@ -157,19 +157,30 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
             setUsarFamilia(!usarFamilia)
           }}>{usarFamilia ? 'Usar teléfono propio' : 'Vincular a una familia existente'}</button>
         </>}
-        <label>Plan <select value={tipo} onChange={e => { setPrevia(null); setTipo(e.target.value); setPromocion(''); setOpcionesPromocion([]) }}>
-          <option>Mensual</option><option>Quincenal</option>
-        </select></label>
-        <label>Promoción
-          <select value={promocion} disabled={!datosValidos || opcionesPromocion.length === 0}
-            onChange={e => { setPrevia(null); setPromocion(e.target.value) }}>
-            <option value="">{opcionesPromocion.length ? 'Sin promoción' : 'Sin promociones disponibles'}</option>
-            {opcionesPromocion.map(opcion => (
-              <option key={opcion.id} value={opcion.id}>{opcion.nombre} · {moneda(opcion.precio)}</option>
-            ))}
-          </select>
-        </label>
-        {alta && <div className="pi-recepcion-metodo" role="group" aria-label="Método de pago">
+        <div className="pi-recepcion-selector" role="group" aria-label="Plan">
+          <span>Plan</span>
+          <SelectorOpcion value={tipo} options={['Mensual', 'Quincenal']} onChange={opcion => {
+            if (opcion === tipo) return
+            setPrevia(null)
+            setTipo(opcion)
+            setPromocion('')
+            setOpcionesPromocion([])
+          }} />
+        </div>
+        <div className="pi-recepcion-selector" role="group" aria-label="Promoción">
+          <span>Promoción</span>
+          <SelectorOpcion value={promocion} disabled={!datosValidos || opcionesPromocion.length === 0}
+            options={[
+              { value: '', label: opcionesPromocion.length ? 'Sin promoción' : 'Sin promociones disponibles' },
+              ...opcionesPromocion.map(opcion => ({ value: String(opcion.id), label: `${opcion.nombre} · ${moneda(opcion.precio)}` }))
+            ]}
+            onChange={opcion => {
+              if (opcion === promocion) return
+              setPrevia(null)
+              setPromocion(opcion)
+            }} />
+        </div>
+        {alta && <div className="pi-recepcion-selector" role="group" aria-label="Método de pago">
           <span>Método de pago</span>
           <SelectorOpcion value={metodo} options={metodosInscripcion} onChange={opcion => {
             if (opcion === metodo) return

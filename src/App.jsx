@@ -241,9 +241,12 @@ async function crearImagenRecibo(registro, nombreCliente) {
   })
 }
 
-function SelectorOpcion({ value, options, onChange, placeholder }) {
+function SelectorOpcion({ value, options, onChange, placeholder, disabled = false }) {
   const [abierto, setAbierto] = useState(false)
   const selectorRef = useRef(null)
+  const opciones = options.map(opcion => typeof opcion === 'string' ? { value: opcion, label: opcion } : opcion)
+  const seleccion = opciones.find(opcion => opcion.value === value)
+  const menuAbierto = abierto && !disabled
 
   useEffect(() => {
     function detectarClickFuera(evento) {
@@ -255,31 +258,37 @@ function SelectorOpcion({ value, options, onChange, placeholder }) {
     return () => document.removeEventListener('pointerdown', detectarClickFuera)
   }, [])
 
+  useEffect(() => {
+    if (disabled) setAbierto(false)
+  }, [disabled])
+
   return (
     <div className="custom-select" ref={selectorRef}>
       <button
         type="button"
-        className={`custom-select-trigger ${abierto ? 'select-open' : ''}`}
+        className={`custom-select-trigger ${menuAbierto ? 'select-open' : ''}`}
+        disabled={disabled}
+        aria-expanded={menuAbierto}
         onClick={() => setAbierto(!abierto)}
       >
-        <span>{value || placeholder}</span>
-        <ChevronDown size={17} className={abierto ? 'select-chevron rotated' : 'select-chevron'} />
+        <span>{seleccion?.label ?? (value || placeholder)}</span>
+        <ChevronDown size={17} className={menuAbierto ? 'select-chevron rotated' : 'select-chevron'} />
       </button>
 
-      {abierto && (
+      {menuAbierto && (
         <div className="custom-select-options">
-          {options.map(opcion => (
+          {opciones.map(opcion => (
             <button
               type="button"
-              key={opcion}
-              className={`custom-select-option ${value === opcion ? 'option-selected' : ''}`}
+              key={opcion.value}
+              className={`custom-select-option ${value === opcion.value ? 'option-selected' : ''}`}
               onClick={() => {
-                onChange(opcion)
+                onChange(opcion.value)
                 setAbierto(false)
               }}
             >
-              <span>{opcion}</span>
-              {value === opcion && <Check size={16} />}
+              <span>{opcion.label}</span>
+              {value === opcion.value && <Check size={16} />}
             </button>
           ))}
         </div>

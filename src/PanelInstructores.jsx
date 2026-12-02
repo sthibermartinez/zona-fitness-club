@@ -711,7 +711,7 @@ useEffect(() => {
 
                 {(['vencida', 'inactivo'].includes(estadoSeleccionado) ||
                   (estadoSeleccionado === 'vigente' && seleccionado.vencimiento === fechaLocal())) && <RenovarRecepcion key={seleccionado.id}
-                  cliente={seleccionado} turno={turno.turno_id} operador={perfil.id}
+                  cliente={seleccionado} turno={turno.turno_id} operador={perfil.id} SelectorOpcion={SelectorOpcion}
                   onCobro={registro => {
                     const actualizado = { ...seleccionado, activo: true, vigente: true, vencimiento: registro.fechaFin }
                     setSeleccionado(actual => actual?.id === seleccionado.id ? actualizado : actual)
