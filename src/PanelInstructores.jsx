@@ -9,6 +9,12 @@ import CajaTurno, { avisarVentaRegistrada, Visitante, nombreVisitanteValido } fr
 
 // Misma preferencia de tema que usa el panel administrativo y la pantalla de login
 const CLAVE_TEMA = 'zona-fitness-tema'
+export const CLAVE_TURNO_SESION = 'zfc-turno-sesion'
+export const CLAVE_CIERRE_TURNO = 'zfc-sesion-turno-terminado'
+
+function leerTurnoSesion() {
+  try { return JSON.parse(sessionStorage.getItem(CLAVE_TURNO_SESION)) } catch { return null }
+}
 
 function leerTemaGuardado() {
   return localStorage.getItem(CLAVE_TEMA) === 'oscuro'
@@ -97,7 +103,7 @@ function InstruccionesInstructores() {
         <ol>
           <li>Entra con tu propio usuario y contraseña y abre <strong>Asistencia y caja</strong>.</li>
           <li>El primer usuario que entra dentro del horario abre el turno. Si ya está abierto, usa ese mismo turno. Cada registro queda a nombre de quien lo hizo.</li>
-          <li>Cuando termines, pulsa <strong>Cerrar sesión</strong>. El turno sigue abierto para el equipo y cierra al terminar su horario. Si aparece cerrado antes de tiempo, avisa a Administración.</li>
+          <li>Cuando termines, pulsa <strong>Cerrar sesión</strong>. El turno sigue abierto para el equipo. Al terminar el horario, la sesión se cierra automáticamente para el relevo. Si el turno aparece cerrado antes de tiempo, avisa a Administración.</li>
         </ol>
         <p><strong>Horario:</strong> lunes a viernes de 5:00 a. m. a 10:00 p. m.
           El sábado hay dos turnos, de 6:00 a. m. a 1:00 p. m. y de 1:00 p. m. a 9:00 p. m. Domingo cerrado.</p>
@@ -166,6 +172,11 @@ useEffect(() => {
   return () => clearInterval(intervaloReloj)
 }, [])
   const [turno, setTurno] = useState(null)
+  const [turnoSesion, setTurnoSesion] = useState(leerTurnoSesion)
+  const turnoSesionRef = useRef(turnoSesion)
+  const [turnoTerminado, setTurnoTerminado] = useState(false)
+  const [errorCerrarSesion, setErrorCerrarSesion] = useState('')
+  const cerrandoSesion = useRef(false)
   const [error, setError] = useState('')
   const [errorAccion, setErrorAccion] = useState('')
   const [procesando, setProcesando] = useState(false)
@@ -205,25 +216,84 @@ useEffect(() => {
     }
   }
 
+  const cerrarSesionPorTurno = useCallback(async () => {
+    if (cerrandoSesion.current) return
+    cerrandoSesion.current = true
+    setTurnoTerminado(true)
+    setErrorCerrarSesion('')
+    sessionStorage.setItem(CLAVE_CIERRE_TURNO, '1')
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
+      if (error) throw error
+    } catch {
+      setErrorCerrarSesion('No se pudo completar el cierre. Revisa la conexión y reintenta.')
+    } finally {
+      cerrandoSesion.current = false
+    }
+  }, [])
+
   const consultarTurno = useCallback(async () => {
-    const { data, error: errorRpc } = await supabase.rpc('turno_actual')
+    const inicio = turnoSesionRef.current
+    if (inicio && Date.now() >= inicio.fin) {
+      await cerrarSesionPorTurno()
+      return
+    }
+    const { data, error: errorRpc } = await supabase.rpc('turno_actual_instructor', {
+      p_turno_sesion: inicio?.id ?? null
+    })
 
     if (errorRpc) {
       console.error('Error consultando el turno:', errorRpc)
-      setError('No se pudo consultar el turno. Revisa tu conexión a internet.')
+      setError(errorRpc.code === 'PGRST202'
+        ? 'Hace falta aplicar en Supabase la actualización de cierre de sesión por turno.'
+        : 'No se pudo consultar el turno. Revisa tu conexión a internet.')
       return
+    }
+
+    if (data?.sesion_terminada) {
+      await cerrarSesionPorTurno()
+      return
+    }
+
+    const actual = turnoSesionRef.current
+    if (data?.turno_id && actual && String(data.turno_id) !== String(actual.id)) {
+      await cerrarSesionPorTurno()
+      return
+    }
+
+    const fin = Date.parse(data?.fin_sesion)
+    if (data?.turno_id && Number.isFinite(fin) && (!actual || actual.fin !== fin)) {
+      const limite = { id: data.turno_id, fin }
+      turnoSesionRef.current = limite
+      sessionStorage.setItem(CLAVE_TURNO_SESION, JSON.stringify(limite))
+      setTurnoSesion(limite)
     }
 
     setError('')
     setTurno(data)
-  }, [])
+  }, [cerrarSesionPorTurno])
 
   useEffect(() => {
+    if (turnoTerminado) return
     consultarTurno()
     const intervalo = setInterval(consultarTurno, 30000)
-
     return () => clearInterval(intervalo)
-  }, [consultarTurno])
+  }, [consultarTurno, turnoTerminado])
+
+  useEffect(() => {
+    if (!turnoSesion || turnoTerminado) return
+    const verificar = () => {
+      if (Date.now() >= turnoSesion.fin) cerrarSesionPorTurno()
+    }
+    const temporizador = setTimeout(verificar, Math.max(0, turnoSesion.fin - Date.now()))
+    window.addEventListener('focus', verificar)
+    document.addEventListener('visibilitychange', verificar)
+    return () => {
+      clearTimeout(temporizador)
+      window.removeEventListener('focus', verificar)
+      document.removeEventListener('visibilitychange', verificar)
+    }
+  }, [turnoSesion, turnoTerminado, cerrarSesionPorTurno])
 
   async function abrirTurno() {
     if (procesando) return
@@ -322,6 +392,12 @@ useEffect(() => {
   }
 
   const estadoSeleccionado = seleccionado ? obtenerEstadoCliente(seleccionado) : null
+
+  if (turnoTerminado) {
+    return <PantallaAcceso titulo="Turno terminado"
+      mensaje={errorCerrarSesion || 'Cerrando sesión para el relevo…'}
+      onReintentar={errorCerrarSesion ? cerrarSesionPorTurno : undefined} />
+  }
 
   return (
     <div className={`pi-pantalla ${modoOscuro ? 'pi-oscuro' : ''}`}>

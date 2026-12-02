@@ -23,7 +23,7 @@ import {
 import './App.css'
 import './PanelMovil.css'
 import { supabase } from './supabase'
-import PanelInstructores, { PantallaAcceso } from './PanelInstructores'
+import PanelInstructores, { CLAVE_CIERRE_TURNO, CLAVE_TURNO_SESION, PantallaAcceso } from './PanelInstructores'
 import AsistenciaAdmin from './AsistenciaAdmin'
 import GestionEmpleados from './GestionEmpleados'
 import CajaTurno from './CajaTurno'
@@ -699,6 +699,13 @@ useEffect(() => {
  const [menuMovilAbierto, setMenuMovilAbierto] = useState(false)
   const [clientes, setClientes] = useState([])
   const [familias, setFamilias] = useState([])
+  const [familiaAltaId, setFamiliaAltaId] = useState('')
+  const [guardandoAltaFamiliar, setGuardandoAltaFamiliar] = useState(false)
+  const operacionAltaFamiliar = useRef(null)
+  const altaFamiliarEnCurso = useRef(false)
+  const familiaAlta = familias.find(familia => familia.id === familiaAltaId)
+  const etiquetaFamilia = familia => `${familia.responsable} · ${familia.telefono}`
+  const telefonoPersonal = 'Usar número personal'
   const [errorFamilias, setErrorFamilias] = useState('')
   const familiaPorCliente = new Map(familias.flatMap(familia => familia.integrantes.map(id => [id, familia])))
   const familiaDe = id => familiaPorCliente.get(String(id))
@@ -1136,7 +1143,7 @@ useEffect(() => {
             recordatoriosEnviados: cliente.recordatoriosEnviados }
         })
         const altas = directorio.clientes.filter(cliente => !actuales.some(actual => String(actual.id) === String(cliente.id))
-          && obtenerHistorial(cliente).some(registro => registro.ventaId && registro.modalidad === 'Inscripción inicial'))
+          && (cliente.altaFamiliarAdmin || obtenerHistorial(cliente).some(registro => registro.ventaId && registro.modalidad === 'Inscripción inicial')))
         return cambio || altas.length ? [...siguientes, ...altas] : actuales
       })
     }
@@ -1580,6 +1587,9 @@ const nombreMesReporte = mesGenerado
   }
 
   function cancelarEdicionCliente() {
+  if (altaFamiliarEnCurso.current) return
+  setFamiliaAltaId('')
+  operacionAltaFamiliar.current = null
   setFormulario({
     nombre: '',
     telefono: '',
@@ -1596,7 +1606,8 @@ const nombreMesReporte = mesGenerado
   setMostrarFormulario(false)
 }
 
-  function guardarCliente(confirmarNombre = false) {
+  async function guardarCliente(confirmarNombre = false) {
+    if (altaFamiliarEnCurso.current) return
     const nombre = convertirNombre(formulario.nombre.trim().replace(/\s+/g, ' '))
     const fichaActual = fichasClientes.find(cliente => cliente.id === clienteEditando)
     if (clienteEditando && !fichaActual) {
@@ -1624,13 +1635,18 @@ const nombreMesReporte = mesGenerado
       return
     }
 
-    const telefonoLimpio = formulario.telefono.trim()
+    const vincularFamilia = !clienteEditando && Boolean(familiaAltaId)
+    if (vincularFamilia && !familiaAlta) {
+      setAviso({ tipo: 'fecha', titulo: 'Revisa la familia', mensaje: 'Selecciona una familia disponible.' })
+      return
+    }
+    const telefonoLimpio = vincularFamilia ? '' : formulario.telefono.trim()
     const clienteExistente = telefonoLimpio && telefonoLimpio !== fichaActual?.telefono?.trim()
       && clientesDirectorio.find(cliente => cliente.telefono?.trim() === telefonoLimpio && cliente.id !== clienteEditando)
 
     if (!clienteEditando && familias.some(familia => familia.telefono === telefonoLimpio)) {
       setAviso({ tipo: 'fecha', titulo: 'Teléfono familiar',
-        mensaje: 'Para inscribir a alguien con este número, usa Vincular a una familia existente en el panel de instructores.' })
+        mensaje: 'Elige esta familia en Vincular a una familia existente y vuelve a guardar.' })
       return
     }
 
@@ -1702,7 +1718,7 @@ const nombreMesReporte = mesGenerado
       cancelarEdicionCliente()
       return
     }
-const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
+    const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
     const registroInicial = {
       id: Date.now() + 1,
       numeroRecibo: obtenerSiguienteNumeroRecibo(clientes),
@@ -1720,8 +1736,8 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
       ...paqueteAlta
     }
 
-    const nuevoCliente = {
-      id: Date.now(),
+    let nuevoCliente = {
+      id: vincularFamilia ? (operacionAltaFamiliar.current ||= crypto.randomUUID()) : Date.now(),
       ...formulario,
       nombre,
       precio: precioFinal,
@@ -1734,7 +1750,32 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
       historialMembresias: [registroInicial]
     }
 
-    setClientes(actuales => [...actuales, nuevoCliente])
+    if (vincularFamilia) {
+      altaFamiliarEnCurso.current = true
+      setGuardandoAltaFamiliar(true)
+      try {
+        const { data, error } = await supabase.rpc('inscribir_familiar_administracion', {
+          p_familia: familiaAltaId,
+          p_cliente: nuevoCliente
+        })
+        if (error) throw error
+        if (!data?.cliente || !data?.familia) throw new Error('No se recibió la confirmación de la inscripción.')
+        nuevoCliente = data.cliente
+        setFamilias(actuales => [...actuales.filter(familia => familia.id !== data.familia.id), data.familia])
+        operacionAltaFamiliar.current = null
+      } catch (error) {
+        setAviso({ tipo: 'fecha', titulo: 'No se confirmó la inscripción', mensaje: error.code === 'PGRST202'
+          ? 'Aplica en Supabase la actualización de inscripción familiar desde Administración.'
+          : error.message || 'Vuelve a pulsar Guardar cliente para confirmar la misma inscripción.' })
+        return
+      } finally {
+        altaFamiliarEnCurso.current = false
+        setGuardandoAltaFamiliar(false)
+      }
+    }
+
+    setClientes(actuales => [...actuales.filter(cliente => cliente.id !== nuevoCliente.id), nuevoCliente])
+    setFamiliaAltaId('')
     setFormulario({
       nombre: '',
       telefono: '',
@@ -1750,7 +1791,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
     setAviso({
       tipo: 'renovacionExitosa',
       cliente: nuevoCliente,
-      registro: registroInicial,
+      registro: nuevoCliente.historialMembresias[0],
       esNuevoCliente: true
     })
   }
@@ -2485,6 +2526,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
               </div>
               <button
                 className="primary-button"
+                disabled={guardandoAltaFamiliar}
                 onClick={() => {
                   if (mostrarFormulario) {
                     cancelarEdicionCliente()
@@ -2523,7 +2565,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   evento.preventDefault()
                   guardarCliente()
                 }}>
-                  <div className="form-grid">
+                  <fieldset className="form-grid cliente-campos" disabled={guardandoAltaFamiliar}>
                     <label>
                       Nombre y dos apellidos
                       <input
@@ -2547,24 +2589,37 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                       />
                     </label>
 
-                    <label>
-                      {familiaDe(clienteEditando) ? 'Número personal (opcional)' : 'Número de celular'}
-                      <input
-                        type="tel"
-                        inputMode="numeric"
-                        placeholder="Ej. 55555555"
-                        value={formulario.telefono}
-                        onChange={e => setFormulario({
-                          ...formulario,
-                          telefono: e.target.value.replace(/\D/g, '').slice(0, 8)
-                        })}
-                        minLength={8}
-                        maxLength={8}
-                        pattern="[0-9]{8}"
-                        title="Ingresa exactamente 8 números"
-                        required={!familiaDe(clienteEditando)}
-                      />
-                    </label>
+                    {!clienteEditando && familias.length > 0 && (
+                      <label>
+                        Vincular a una familia existente
+                        <SelectorOpcion
+                          value={familiaAlta ? etiquetaFamilia(familiaAlta) : telefonoPersonal}
+                          options={[telefonoPersonal, ...familias.map(etiquetaFamilia)]}
+                          onChange={opcion => setFamiliaAltaId(familias.find(familia => etiquetaFamilia(familia) === opcion)?.id || '')}
+                        />
+                      </label>
+                    )}
+
+                    {(!familiaAltaId || clienteEditando) && (
+                      <label>
+                        {familiaDe(clienteEditando) ? 'Número personal (opcional)' : 'Número de celular'}
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          placeholder="Ej. 55555555"
+                          value={formulario.telefono}
+                          onChange={e => setFormulario({
+                            ...formulario,
+                            telefono: e.target.value.replace(/\D/g, '').slice(0, 8)
+                          })}
+                          minLength={8}
+                          maxLength={8}
+                          pattern="[0-9]{8}"
+                          title="Ingresa exactamente 8 números"
+                          required={!familiaDe(clienteEditando)}
+                        />
+                      </label>
+                    )}
 
                     {!editandoPaquete && <>
                     <label>
@@ -2641,14 +2696,14 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                       <input type="text" value={formatearFecha(fechaVencimiento)} readOnly />
                     </label>
                     </>}
-                  </div>
+                  </fieldset>
 
                   <div className="form-buttons">
-                    <button type="button" className="cancel-button" onClick={cancelarEdicionCliente}>
+                    <button type="button" className="cancel-button" disabled={guardandoAltaFamiliar} onClick={cancelarEdicionCliente}>
                       Cancelar
                     </button>
-                    <button type="submit" className="primary-button">
-                      {clienteEditando ? 'Guardar cambios' : 'Guardar cliente'}
+                    <button type="submit" className="primary-button" disabled={guardandoAltaFamiliar}>
+                      {guardandoAltaFamiliar ? 'Guardando…' : clienteEditando ? 'Guardar cambios' : 'Guardar cliente'}
                     </button>
                   </div>
                 </form>
@@ -4284,7 +4339,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   }} autoFocus>
                     Volver y editar
                   </button>
-                  <button type="button" className="modal-primary-button" onClick={() => guardarCliente(true)}>
+                  <button type="button" className="modal-primary-button" disabled={guardandoAltaFamiliar} onClick={() => guardarCliente(true)}>
                     Sí, guardar así
                   </button>
                 </div>
@@ -4478,6 +4533,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
   )
 }
 function PantallaLogin() {
+  const [turnoTerminado] = useState(() => sessionStorage.getItem(CLAVE_CIERRE_TURNO) === '1')
   const [identificador, setIdentificador] = useState('')
   const [contrasena, setContrasena] = useState('')
   const [error, setError] = useState('')
@@ -4504,6 +4560,8 @@ useEffect(() => {
     setError('')
     setCargando(true)
     try {
+      sessionStorage.removeItem(CLAVE_TURNO_SESION)
+      sessionStorage.removeItem(CLAVE_CIERRE_TURNO)
       const { error: errorAcceso } = await supabase.auth.signInWithPassword({
         email,
         password: contrasena
@@ -4531,7 +4589,7 @@ useEffect(() => {
   {modoOscuroLogin ? <Sun size={20} /> : <Moon size={20} />}
 </button>
         <h1>Zona Fitness Club</h1>
-        <p>Inicia sesión para continuar</p>
+        <p>{turnoTerminado ? 'El turno terminó. Inicia sesión para el relevo.' : 'Inicia sesión para continuar'}</p>
 
         <label htmlFor="identificador-acceso">Usuario de instructor o correo de administrador</label>
         <input

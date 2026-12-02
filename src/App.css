@@ -6029,3 +6029,8 @@ td small { display: block; margin-top: 5px; color: #999; font-size: 10px; }
   margin: 9px auto 0;
   text-align: left;
 }
+
+.cliente-campos {
+  min-inline-size: 0;
+  border: 0;
+}

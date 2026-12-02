@@ -78,7 +78,7 @@ export default function FamiliasClientes({ clientes, familias, error: errorCarga
           <li>Pulsa <strong>Vincular familia</strong> y escribe el nombre del adulto responsable y su número de WhatsApp.</li>
           <li>Busca y marca las fichas de los familiares, una por una. Pulsa <strong>Guardar familia</strong>. Cada persona conserva sus pagos, promoción, vencimiento y asistencias.</li>
           <li>En recepción, escribe el teléfono familiar en <strong>Registrar asistencia</strong> y elige a la persona por su nombre.</li>
-          <li>Para añadir a alguien que ya tiene ficha o cambiar el WhatsApp, pulsa <strong>Editar familia</strong>. Si es cliente nuevo, recepción puede usar <strong>Vincular a una familia existente</strong> durante la inscripción.</li>
+          <li>Para añadir a alguien que ya tiene ficha o cambiar el WhatsApp, pulsa <strong>Editar familia</strong>. Para un cliente nuevo, elige <strong>Vincular a una familia existente</strong> en <strong>Agregar cliente</strong> o durante la inscripción en recepción.</li>
           <li>Al abrir un recibo o recordatorio de un integrante, revisa el contacto familiar antes de enviarlo por WhatsApp.</li>
         </ol>
       </details>
