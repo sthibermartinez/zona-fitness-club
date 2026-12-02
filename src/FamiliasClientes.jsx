@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { HelpCircle, Plus, Users } from 'lucide-react'
+import { ChevronDown, HelpCircle, Plus, Search, Users } from 'lucide-react'
 import { supabase } from './supabase'
 import './FamiliasClientes.css'
 
@@ -70,7 +70,10 @@ export default function FamiliasClientes({ clientes, familias, error: errorCarga
       </div>
 
       <details className="familias-tutorial">
-        <summary><HelpCircle size={17} aria-hidden="true" /> Cómo usar Familias</summary>
+        <summary>
+          <HelpCircle size={17} aria-hidden="true" /> <span>Cómo usar Familias</span>
+          <ChevronDown size={16} className="familias-tutorial-flecha" aria-hidden="true" />
+        </summary>
         <ol>
           <li>Pulsa <strong>Vincular familia</strong> y escribe el nombre del adulto responsable y su número de WhatsApp.</li>
           <li>Busca y marca las fichas de los familiares, una por una. Pulsa <strong>Guardar familia</strong>. Cada persona conserva sus pagos, promoción, vencimiento y asistencias.</li>
@@ -86,39 +89,46 @@ export default function FamiliasClientes({ clientes, familias, error: errorCarga
       {formulario && <form className="familias-form" onSubmit={guardar}>
         <fieldset disabled={guardando}>
           <legend>{original ? 'Editar familia' : 'Vincular familia'}</legend>
-          <div className="familias-datos">
-            <label>Nombre del responsable
-              <input required minLength={2} maxLength={120} value={formulario.responsable} onChange={e => {
-                setFormulario(actual => ({ ...actual, responsable: e.target.value }))
-              }} />
-            </label>
-            <label>Teléfono familiar
-              <input type="tel" required pattern="[0-9]{8}" inputMode="numeric" maxLength={8} value={formulario.telefono} onChange={e => {
-                setFormulario(actual => ({ ...actual, telefono: e.target.value.replace(/\D/g, '') }))
-              }} />
-            </label>
-          </div>
-
-          <label>Buscar fichas para vincular
-            <input type="search" placeholder="Nombre o teléfono" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
-          </label>
-          <p aria-live="polite">{formulario.integrantes.length} {formulario.integrantes.length === 1 ? 'ficha seleccionada' : 'fichas seleccionadas'}</p>
-          <div className="familias-integrantes" role="group" aria-label="Fichas de clientes">
-            {candidatos.map(cliente => {
-              const id = String(cliente.id)
-              return <label key={id}>
-                <input type="checkbox" checked={formulario.integrantes.includes(id)} onChange={() => seleccionar(id)} />
-                <span>{cliente.nombre}{cliente.telefono && <small> {cliente.telefono}</small>}</span>
+          <div className="familias-campos">
+            <div className="form-grid familias-datos">
+              <label>Nombre del responsable
+                <input required minLength={2} maxLength={120} value={formulario.responsable} onChange={e => {
+                  setFormulario(actual => ({ ...actual, responsable: e.target.value }))
+                }} />
               </label>
-            })}
-            {!candidatos.length && <p>No hay fichas disponibles para esta búsqueda.</p>}
-          </div>
-          {error && <p role="alert">{error}</p>}
-          <div className="familias-acciones">
-            <button type="button" className="cancel-button" onClick={() => setFormulario(null)}>Cancelar</button>
-            <button className="primary-button" disabled={!original && !formulario.integrantes.length}>
-              {guardando ? 'Guardando…' : 'Guardar familia'}
-            </button>
+              <label>Teléfono familiar
+                <input type="tel" required pattern="[0-9]{8}" inputMode="numeric" maxLength={8} value={formulario.telefono} onChange={e => {
+                  setFormulario(actual => ({ ...actual, telefono: e.target.value.replace(/\D/g, '') }))
+                }} />
+              </label>
+            </div>
+
+            <div className="form-grid familias-busqueda">
+              <label>Buscar fichas para vincular
+                <span>
+                  <Search size={16} aria-hidden="true" />
+                  <input type="search" placeholder="Nombre o teléfono" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+                </span>
+              </label>
+            </div>
+            <p aria-live="polite">{formulario.integrantes.length} {formulario.integrantes.length === 1 ? 'ficha seleccionada' : 'fichas seleccionadas'}</p>
+            <div className="familias-integrantes" role="group" aria-label="Fichas de clientes">
+              {candidatos.map(cliente => {
+                const id = String(cliente.id)
+                return <label key={id}>
+                  <input type="checkbox" checked={formulario.integrantes.includes(id)} onChange={() => seleccionar(id)} />
+                  <span>{cliente.nombre}{cliente.telefono && <small> {cliente.telefono}</small>}</span>
+                </label>
+              })}
+              {!candidatos.length && <p>No hay fichas disponibles para esta búsqueda.</p>}
+            </div>
+            {error && <p role="alert">{error}</p>}
+            <div className="familias-acciones">
+              <button type="button" className="cancel-button" onClick={() => setFormulario(null)}>Cancelar</button>
+              <button className="primary-button" disabled={!original && !formulario.integrantes.length}>
+                {guardando ? 'Guardando…' : 'Guardar familia'}
+              </button>
+            </div>
           </div>
         </fieldset>
       </form>}
