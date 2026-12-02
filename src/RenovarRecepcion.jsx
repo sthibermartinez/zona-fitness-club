@@ -12,8 +12,13 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
   const clienteId = cliente?.id ?? null
   const [nombre, setNombre] = useState(nombreInicial)
   const [telefono, setTelefono] = useState('')
+  const [usarFamilia, setUsarFamilia] = useState(false)
+  const [telefonoFamiliar, setTelefonoFamiliar] = useState('')
+  const [familia, setFamilia] = useState(null)
+  const [estadoFamilia, setEstadoFamilia] = useState('')
+  const familiaId = usarFamilia ? familia?.id : null
   const nombreLimpio = nombre.trim().replace(/\s+/g, ' ')
-  const datosValidos = !alta || (nombreVisitanteValido.test(nombreLimpio) && /^[0-9]{8}$/.test(telefono))
+  const datosValidos = !alta || (nombreVisitanteValido.test(nombreLimpio) && (usarFamilia ? Boolean(familiaId) : /^[0-9]{8}$/.test(telefono)))
   const [abierto, setAbierto] = useState(false)
   const [tipo, setTipo] = useState('Mensual')
   const [metodo, setMetodo] = useState('Efectivo')
@@ -29,6 +34,20 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
   const ocupado = useRef(false)
 
   useEffect(() => {
+    if (!abierto || !alta || !usarFamilia || pendiente || !/^[0-9]{8}$/.test(telefonoFamiliar)) return
+    let vigente = true
+    setEstadoFamilia('Buscando familia…')
+    supabase.rpc('listar_familias_clientes', { p_telefono: telefonoFamiliar })
+      .then(({ data, error }) => {
+        if (!vigente) return
+        setFamilia(error ? null : data?.[0] ?? null)
+        setEstadoFamilia(error ? 'No se pudo consultar la familia.' : data?.length ? ''
+          : 'No se encontró una familia con ese número. Pide a Administración que la vincule.')
+      })
+    return () => { vigente = false }
+  }, [abierto, alta, usarFamilia, telefonoFamiliar, pendiente])
+
+  useEffect(() => {
     if (!abierto || pendiente) return
     let activo = true
     setPrevia(null)
@@ -37,7 +56,7 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
     const temporizador = setTimeout(() => {
       supabase.rpc('renovar_en_recepcion', {
         p_cliente: clienteId === null ? null : String(clienteId), p_tipo: tipo, p_promocion_id: promocion || null,
-        ...(alta && { p_nombre: nombreLimpio, p_telefono: telefono, p_metodo: metodo })
+        ...(alta && { p_nombre: nombreLimpio, p_telefono: telefono, p_metodo: metodo, ...(familiaId && { p_familia: familiaId }) })
       }).then(({ data, error }) => {
         if (!activo) return
         if (error) {
@@ -49,13 +68,13 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
       })
     }, alta ? 300 : 0)
     return () => { activo = false; clearTimeout(temporizador) }
-  }, [abierto, alta, clienteId, datosValidos, nombreLimpio, telefono, tipo, promocion, metodo, pendiente])
+  }, [abierto, alta, clienteId, datosValidos, nombreLimpio, telefono, tipo, promocion, metodo, familiaId, pendiente])
 
   async function cobrar() {
     if (ocupado.current || (!pendiente && (!previa || !turno || !datosValidos))) return
     const datos = pendiente || { p_operacion: crypto.randomUUID(), p_cliente: clienteId === null ? null : String(clienteId), p_tipo: tipo,
       p_promocion_id: promocion || null, p_turno: turno, p_previa: previa,
-      ...(alta && { p_nombre: nombreLimpio, p_telefono: telefono, p_metodo: metodo }) }
+      ...(alta && { p_nombre: nombreLimpio, p_telefono: telefono, p_metodo: metodo, ...(familiaId && { p_familia: familiaId }) }) }
     try { sessionStorage.setItem(clave, JSON.stringify(datos)) } catch {
       setError('Habilita el almacenamiento de esta pestaña para poder confirmar el cobro.')
       return
@@ -97,6 +116,10 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
         if (alta) {
           setNombre(nombreInicial)
           setMetodo('Efectivo')
+          setUsarFamilia(false)
+          setFamilia(null)
+          setTelefonoFamiliar('')
+          setEstadoFamilia('')
         }
         setAbierto(true)
       }}>{alta ? 'Inscribir cliente nuevo' : reactivar ? 'Reactivar membresía' : 'Renovar membresía'}</button> : <>
@@ -110,10 +133,29 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
                   (_, separador, inicial) => separador + inicial.toLocaleUpperCase('es-GT')))
               }} />
           </label>
-          <label>Teléfono de 8 dígitos
+          {usarFamilia ? <>
+            <label>Teléfono familiar de 8 dígitos
+              <input className="pi-buscador" value={telefonoFamiliar} inputMode="numeric" autoComplete="off" maxLength={8}
+                onChange={e => {
+                  setFamilia(null)
+                  setPrevia(null)
+                  setEstadoFamilia('')
+                  setTelefonoFamiliar(e.target.value.replace(/[^0-9]/g, ''))
+                }} />
+            </label>
+            {estadoFamilia && <p role="status">{estadoFamilia}</p>}
+            {familia && <p role="status">Familia encontrada · <strong>{familia.responsable}</strong></p>}
+          </> : <label>Teléfono de 8 dígitos
             <input className="pi-buscador" value={telefono} inputMode="numeric" autoComplete="off" maxLength={8}
               onChange={e => { setPrevia(null); setTelefono(e.target.value.replace(/[^0-9]/g, '')) }} />
-          </label>
+          </label>}
+          <button type="button" className="pi-boton pi-boton-secundario" onClick={() => {
+            setFamilia(null)
+            setPrevia(null)
+            setEstadoFamilia('')
+            setTelefonoFamiliar('')
+            setUsarFamilia(!usarFamilia)
+          }}>{usarFamilia ? 'Usar teléfono propio' : 'Vincular a una familia existente'}</button>
         </>}
         <label>Plan <select value={tipo} onChange={e => { setPrevia(null); setTipo(e.target.value); setPromocion(''); setOpcionesPromocion([]) }}>
           <option>Mensual</option><option>Quincenal</option>
@@ -137,6 +179,7 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
         </div>}
       </>}
       {cotizacion && <>
+        {cotizacion.telefonoFamiliar && <p>WhatsApp familiar · <strong>{cotizacion.telefonoFamiliar}</strong></p>}
         {cotizacion.promocion && <p>Promoción · <strong>{cotizacion.promocion}</strong></p>}
         {cotizacion.cuotaInscripcion > 0 && <p>{cotizacion.reactivacion ? 'Reinscripción' : 'Inscripción'} · {moneda(cotizacion.cuotaInscripcion)}</p>}
         <p>{cotizacion.metodoPago || 'Efectivo'} · <strong>{moneda(cotizacion.precio)}</strong></p>

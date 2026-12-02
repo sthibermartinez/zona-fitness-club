@@ -1,4 +1,5 @@
 import CierreEfectivo from './CierreEfectivo'
+import FamiliasClientes from './FamiliasClientes'
 import { tipoPaqueteNavidad, precioNavidad, promocionDisponible, registrarPaquete } from './promocionNavidad'
 import Mediciones from './Mediciones'
 import CorteCaja from './CorteCaja'
@@ -697,6 +698,28 @@ useEffect(() => {
  const [seccion, setSeccion] = useState('Inicio')
  const [menuMovilAbierto, setMenuMovilAbierto] = useState(false)
   const [clientes, setClientes] = useState([])
+  const [familias, setFamilias] = useState([])
+  const [errorFamilias, setErrorFamilias] = useState('')
+  const familiaPorCliente = new Map(familias.flatMap(familia => familia.integrantes.map(id => [id, familia])))
+  const familiaDe = id => familiaPorCliente.get(String(id))
+
+  useEffect(() => {
+    let activo = true
+    async function actualizar() {
+      const { data, error } = await supabase.rpc('listar_familias_clientes')
+      if (!activo) return
+      setErrorFamilias(error ? 'No se pudieron consultar las familias. Recarga la página o aplica la actualización en Supabase.' : '')
+      if (!error) setFamilias(data || [])
+    }
+    actualizar()
+    window.addEventListener('focus', actualizar)
+    const intervalo = setInterval(actualizar, 15000)
+    return () => {
+      activo = false
+      window.removeEventListener('focus', actualizar)
+      clearInterval(intervalo)
+    }
+  }, [user.id])
   const [registrosVentas, setRegistrosVentas] = useState([])
   const [productosVenta, setProductosVenta] = useState(PRODUCTOS_BASE_VENTAS)
   const [fechaVenta, setFechaVenta] = useState(obtenerFecha())
@@ -999,7 +1022,7 @@ useEffect(() => {
   const fichasClientes = clientes.filter(cliente => !cliente.eliminado)
   const clientesDirectorio = fichasClientes.filter(cliente => !cliente.archivado)
   const clientesFiltrados = clientesDirectorio.filter(cliente =>
-    `${cliente.nombre} ${cliente.telefono}`.toLowerCase().includes(busqueda.toLowerCase())
+    `${cliente.nombre} ${cliente.telefono} ${familiaDe(cliente.id)?.telefono || ''}`.toLowerCase().includes(busqueda.toLowerCase())
   )
 
   const clientesActivos = fichasClientes.filter(cliente => cliente.vencimiento >= obtenerFecha())
@@ -1062,7 +1085,7 @@ useEffect(() => {
 
   const membresiasFiltradas = fichasClientes.filter(cliente => {
     if (cliente.archivado && filtroMembresias !== 'Inactivas') return false
-    const coincideBusqueda = `${cliente.nombre} ${cliente.telefono}`
+    const coincideBusqueda = `${cliente.nombre} ${cliente.telefono} ${familiaDe(cliente.id)?.telefono || ''}`
       .toLowerCase().includes(busqueda.toLowerCase())
 
     const inactivo = cliente.activo === false
@@ -1174,7 +1197,7 @@ useEffect(() => {
         ...registro,
         clienteId: cliente.id,
         nombreCliente: cliente.nombre,
-        telefonoCliente: cliente.telefono
+        telefonoCliente: cliente.telefono ?? registro.telefonoCliente
       }))
     )
     .sort((a, b) =>
@@ -1453,7 +1476,9 @@ const nombreMesReporte = mesGenerado
       return
     }
 
-    if (!/^[0-9]{8}$/.test(cliente.telefono || '')) {
+    const familia = familiaDe(cliente.id)
+    const telefono = familia?.telefono || cliente.telefono
+    if (!/^[0-9]{8}$/.test(telefono || '')) {
       setAviso({
         tipo: 'fecha',
         titulo: 'Teléfono no válido',
@@ -1467,12 +1492,13 @@ const nombreMesReporte = mesGenerado
   .replaceAll('{nombre}', cliente.nombre)
   .replaceAll('{fecha_vencimiento}', formatearFecha(cliente.vencimiento))
   .replaceAll('{dias}', String(Math.abs(avisoPendiente.diasAntes)))
-    const url = `https://wa.me/502${cliente.telefono}?text=${encodeURIComponent(mensaje)}`
+    const url = `https://wa.me/502${telefono}?text=${encodeURIComponent(mensaje)}`
     window.open(url, '_blank', 'noopener,noreferrer')
 
     setAviso({
       tipo: 'confirmarRecordatorio',
       cliente,
+      familia,
       clave: avisoPendiente.clave,
       diasAntes: avisoPendiente.diasAntes
     })
@@ -1599,10 +1625,14 @@ const nombreMesReporte = mesGenerado
     }
 
     const telefonoLimpio = formulario.telefono.trim()
-    const clienteExistente = clientesDirectorio.find(cliente =>
-      cliente.telefono?.trim() === telefonoLimpio &&
-      cliente.id !== clienteEditando
-    )
+    const clienteExistente = telefonoLimpio && telefonoLimpio !== fichaActual?.telefono?.trim()
+      && clientesDirectorio.find(cliente => cliente.telefono?.trim() === telefonoLimpio && cliente.id !== clienteEditando)
+
+    if (!clienteEditando && familias.some(familia => familia.telefono === telefonoLimpio)) {
+      setAviso({ tipo: 'fecha', titulo: 'Teléfono familiar',
+        mensaje: 'Para inscribir a alguien con este número, usa Vincular a una familia existente en el panel de instructores.' })
+      return
+    }
 
     if (clienteExistente) {
       setAviso({ tipo: 'duplicado', cliente: clienteExistente })
@@ -1870,7 +1900,9 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
 
     const { cliente, registro } = aviso
 
-    if (!/^[0-9]{8}$/.test(cliente.telefono || '')) {
+    const familia = familiaDe(cliente.id ?? registro.clienteId)
+    const telefono = familia?.telefono ?? cliente.telefono ?? registro.telefonoCliente
+    if (!/^[0-9]{8}$/.test(telefono || '')) {
       setErrorRecibo('El número de teléfono del cliente debe tener exactamente 8 dígitos para abrir WhatsApp.')
       return
     }
@@ -1888,7 +1920,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
       const archivoRecibo = new File([imagen], nombreArchivo, { type: 'image/png' })
       const esMovil = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 
-      if (esMovil && navigator.canShare && navigator.canShare({ files: [archivoRecibo] })) {
+      if (esMovil && !familia && navigator.canShare && navigator.canShare({ files: [archivoRecibo] })) {
         try {
           await navigator.share({ files: [archivoRecibo], text: mensaje })
           setAviso({ tipo: 'reciboGenerado', cliente, registro, compartido: true, nombreArchivo })
@@ -1914,7 +1946,7 @@ const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
         setTimeout(() => URL.revokeObjectURL(enlaceDescarga.href), 1000)
       }
 
-      const url = `https://wa.me/502${cliente.telefono}?text=${encodeURIComponent(mensaje)}`
+      const url = `https://wa.me/502${telefono}?text=${encodeURIComponent(mensaje)}`
       window.open(url, '_blank', 'noopener,noreferrer')
 
       setAviso({
@@ -2475,6 +2507,9 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
               </button>
             </div>
 
+            <FamiliasClientes clientes={clientesDirectorio} familias={familias} error={errorFamilias}
+              alGuardar={familia => setFamilias(actuales => [...actuales.filter(item => item.id !== familia.id), familia])} />
+
             {mostrarFormulario && (
               <div className="content-card form-card">
                 <h3>{clienteEditando ? 'Editar información del cliente' : 'Registrar nuevo cliente'}</h3>
@@ -2513,7 +2548,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                     </label>
 
                     <label>
-                      Número de celular
+                      {familiaDe(clienteEditando) ? 'Número personal (opcional)' : 'Número de celular'}
                       <input
                         type="tel"
                         inputMode="numeric"
@@ -2527,7 +2562,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                         maxLength={8}
                         pattern="[0-9]{8}"
                         title="Ingresa exactamente 8 números"
-                        required
+                        required={!familiaDe(clienteEditando)}
                       />
                     </label>
 
@@ -2660,7 +2695,10 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                                 <ChevronDown size={15} className={`promo-expand-icon ${expandido ? 'promo-icon-open' : ''}`} />
                               </div>
                             </td>
-                            <td>{cliente.telefono}</td>
+                            <td>
+                              {familiaDe(cliente.id)?.telefono || cliente.telefono || '—'}
+                              {familiaDe(cliente.id) && <small className="client-promo-label">Familiar · {familiaDe(cliente.id).responsable}</small>}
+                            </td>
                             <td>
                               {cliente.tipo}
                               {cliente.promocion && (
@@ -4291,6 +4329,12 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                     Q{Number(aviso.registro.precio || 0).toFixed(2)} · Vigencia: {formatearFecha(aviso.registro.fechaInicio)} al {formatearFecha(aviso.registro.fechaFin)}
                   </small>
                 </div>
+                {familiaDe(aviso.cliente.id ?? aviso.registro.clienteId) && (
+                  <p className="modal-description">
+                    WhatsApp familiar · {familiaDe(aviso.cliente.id ?? aviso.registro.clienteId).responsable}
+                    {' · '}{familiaDe(aviso.cliente.id ?? aviso.registro.clienteId).telefono}
+                  </p>
+                )}
                 {errorRecibo && <p className="modal-description">{errorRecibo}</p>}
                 {aviso.vigenciaGuardada && <p role="status">Vigencia actualizada. El recibo usará estas fechas.</p>}
                 {aviso.inicioEdicion != null ? (
@@ -4373,6 +4417,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   <span>RECORDATORIO</span>
                   <strong>{aviso.cliente.nombre}</strong>
                   <small>{obtenerTituloAviso(aviso.diasAntes)}</small>
+                  {aviso.familia && <small>WhatsApp familiar · {aviso.familia.responsable} · {aviso.familia.telefono}</small>}
                 </div>
                 <div className="modal-actions">
                   <button className="modal-cancel-button" onClick={cerrarAviso}>

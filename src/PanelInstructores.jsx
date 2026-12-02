@@ -117,8 +117,18 @@ function InstruccionesInstructores() {
         <ol>
           <li>Para una inscripción, pulsa <strong>Inscribir cliente nuevo</strong> y completa el nombre y el teléfono. Si ya tiene ficha, búscala primero.</li>
           <li>En la ficha, pulsa <strong>Renovar membresía</strong> si está vencida o <strong>Reactivar membresía</strong> si está inactiva.</li>
-          <li>Elige el plan y la promoción si corresponde. Revisa las fechas y el total, incluida la inscripción o reinscripción cuando aplique. Confirma después de recibir el efectivo.</li>
+          <li>Elige el plan y la promoción si corresponde. Revisa las fechas y el total, incluida la inscripción o reinscripción cuando aplique. En una inscripción, selecciona el método de pago. Confirma después de recibir el pago.</li>
           <li>El recibo queda pendiente para que Administración lo envíe.</li>
+        </ol>
+      </details>
+
+      <details>
+        <summary>Buscar o inscribir a alguien de una familia</summary>
+        <ol>
+          <li>Para una asistencia, escribe el teléfono familiar en <strong>Registrar asistencia</strong>. Selecciona el nombre de la persona que llegó.</li>
+          <li>Si aún no tiene ficha, entra a <strong>Inscribir cliente nuevo</strong> y pulsa <strong>Vincular a una familia existente</strong>. Escribe el teléfono familiar y verifica el nombre del responsable.</li>
+          <li>Completa el plan, la promoción si aplica y el método de pago. Confirma cuando recibas el pago. El recibo queda a nombre del cliente para que Administración lo envíe al responsable.</li>
+          <li>Si la familia no aparece, pide a Administración que la vincule en <strong>Clientes → Familias</strong>.</li>
         </ol>
       </details>
 

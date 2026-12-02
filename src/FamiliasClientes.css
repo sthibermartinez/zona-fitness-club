@@ -1,0 +1,47 @@
+.familias-clientes {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.familias-clientes :is(h3, p, .section-actions) { margin: 0; }
+
+.familias-clientes h3,
+.familias-tutorial summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.familias-tutorial summary {
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.familias-tutorial summary::after { content: '+'; margin-left: auto; }
+.familias-tutorial[open] summary::after { content: '−'; }
+.familias-tutorial ol { padding-left: 22px; }
+.familias-tutorial li { margin: 8px 0; }
+
+.familias-form fieldset {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+}
+
+.familias-form legend { padding: 0 6px; font-weight: 700; }
+.familias-form label { display: grid; gap: 6px; }
+.familias-form input:not([type='checkbox']) { width: 100%; min-height: 44px; }
+.familias-form input[type='checkbox'] { width: 18px; height: 18px; accent-color: #facc15; }
+.familias-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.familias-integrantes { max-height: 220px; overflow: auto; }
+.familias-integrantes label { grid-template-columns: auto 1fr; align-items: center; min-height: 44px; }
+.familias-integrantes small { margin-left: 8px; }
+.familias-acciones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.familias-lista { display: grid; gap: 12px; padding: 0; list-style: none; }
+.familias-lista li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.familias-lista li div { display: grid; gap: 5px; }
