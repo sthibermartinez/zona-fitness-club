@@ -1,3 +1,4 @@
+import { normalizarBusqueda } from './busquedaSinTildes'
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
@@ -9,7 +10,7 @@ function useVisitas(texto, desde, version, activo) {
     cambiar({ filas: [], error: '', cargando: true })
     const timer = setTimeout(async () => {
       const { data, error } = await supabase.rpc('directorio_visitas_pagadas', {
-        p_texto: texto, p_desde: desde
+        p_texto: normalizarBusqueda(texto), p_desde: desde
       }).abortSignal(control.signal)
       if (!control.signal.aborted) cambiar({ filas: data || [], error: error?.message, cargando: false })
     }, 90)

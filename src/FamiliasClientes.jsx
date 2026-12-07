@@ -4,7 +4,7 @@ import { supabase } from './supabase'
 import './FamiliasClientes.css'
 
 const nuevaFamilia = { responsable: '', telefono: '', integrantes: [] }
-const normalizarBusqueda = texto => texto.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
+import { normalizarBusqueda } from './busquedaSinTildes'
 
 export default function FamiliasClientes({ clientes, familias, error: errorCarga, alGuardar, alSolicitarEliminar }) {
   const [original, setOriginal] = useState(null)

@@ -1,3 +1,4 @@
+import { normalizarBusqueda } from './busquedaSinTildes'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -186,12 +187,6 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
         consultaAsistencias = consultaAsistencias.eq('instructor_id', instructorId)
       }
 
-      if (busquedaAplicada.trim()) {
-        consultaAsistencias = consultaAsistencias.ilike(
-          'cliente_nombre',
-          `%${escaparBusqueda(busquedaAplicada.trim())}%`
-        )
-      }
 
       const [respuestaTurnos, respuestaAsistencias] = await Promise.all([
         consultaTurnos
@@ -232,7 +227,7 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
 
       setError('')
       setTurnos(turnosCargados)
-      setAsistencias(respuestaAsistencias.data || [])
+      setAsistencias((respuestaAsistencias.data || []).filter(fila => normalizarBusqueda(fila.cliente_nombre).includes(normalizarBusqueda(busquedaAplicada))))
       setConteoAbiertos(conteo)
       setCargando(false)
     }

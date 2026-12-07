@@ -1,4 +1,5 @@
 import { corregirApellidosConocidos } from './apellidosConocidos'
+import { normalizarBusqueda } from './busquedaSinTildes'
 import { TareasInicio } from './EntradasPendientes'
 import CierreEfectivo from './CierreEfectivo'
 import FamiliasClientes from './FamiliasClientes'
@@ -1047,7 +1048,7 @@ useEffect(() => {
   ))
   const clientesDirectorio = fichasClientes.filter(cliente => !cliente.archivado)
   const clientesFiltrados = clientesDirectorio.filter(cliente =>
-    `${cliente.nombre} ${cliente.telefono} ${familiaDe(cliente.id)?.telefono || ''}`.toLowerCase().includes(busqueda.toLowerCase())
+    normalizarBusqueda(`${cliente.nombre} ${cliente.telefono} ${familiaDe(cliente.id)?.telefono || ''}`).includes(normalizarBusqueda(busqueda))
   )
 
   const clientesActivos = fichasClientes.filter(cliente => cliente.vencimiento >= obtenerFecha())
@@ -1110,8 +1111,7 @@ useEffect(() => {
 
   const membresiasFiltradas = fichasClientes.filter(cliente => {
     if (cliente.archivado && filtroMembresias !== 'Inactivas') return false
-    const coincideBusqueda = `${cliente.nombre} ${cliente.telefono} ${familiaDe(cliente.id)?.telefono || ''}`
-      .toLowerCase().includes(busqueda.toLowerCase())
+    const coincideBusqueda = normalizarBusqueda(`${cliente.nombre} ${cliente.telefono} ${familiaDe(cliente.id)?.telefono || ''}`).includes(normalizarBusqueda(busqueda))
 
     const inactivo = cliente.activo === false
     const vencida = cliente.vencimiento < obtenerFecha()
