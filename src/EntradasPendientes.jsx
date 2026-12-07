@@ -54,6 +54,20 @@ export function TareasInicio({ puedeEditarPendiente, avisos, recibos, clientes, 
   const [guardando, guardar] = useState(false)
   const cambiar = (campo, valor) => editar(prev => ({ ...prev, [campo]: valor }))
   const [errorNombre, setErrorNombre] = useState('')
+  const [confirmarBaja, pedirBaja] = useState(false)
+  async function eliminarPendiente() {
+    if (guardando) return
+    guardar(true)
+    setErrorNombre('')
+    try {
+      const { error } = await supabase.rpc('eliminar_asistencia_pendiente', { p_id: edicion.id, p_nombre: edicion.anterior })
+      if (error) throw error
+      listar(actual => actual.filter(f => f.asistencia_id !== edicion.id))
+      editar(null)
+      recargar(n => n + 1)
+    } catch (error) { setErrorNombre(error.message || 'No se pudo eliminar la asistencia.') }
+    finally { guardar(false) }
+  }
   async function guardarNombre(evento) {
     evento.preventDefault()
     if (guardando) return
@@ -104,14 +118,18 @@ export function TareasInicio({ puedeEditarPendiente, avisos, recibos, clientes, 
       <div className="recepcion-recibo-cliente"><strong>{f.nombre}</strong><time dateTime={f.creada}>{new Date(f.creada).toLocaleString('es-GT',{timeZone:'America/Guatemala'})} · Turno {f.turno} · {f.instructor}</time></div>
       <div className="entrada-acciones">
         {puedeEditarPendiente && <button type="button" className="cancel-button" disabled={guardando}
-          onClick={() => { setErrorNombre(''); editar({id:f.asistencia_id,soloNombre:true,nombre:f.nombre,anterior:f.nombre}) }}>Editar</button>}
+          onClick={() => { setErrorNombre(''); pedirBaja(false); editar({id:f.asistencia_id,soloNombre:true,nombre:f.nombre,anterior:f.nombre}) }}>Editar</button>}
       <button className="primary-button" disabled={guardando} onClick={() => editar({id:f.asistencia_id,nombre:f.nombre,telefono:'',tipo:'Mensual',fechaInicio:'',vencimiento:'',existente:''})}>Completar ficha</button>
       </div>
-      {edicion?.id === f.asistencia_id && edicion.soloNombre && <form className="form-grid entrada-formulario" onSubmit={guardarNombre}>
+      {edicion?.id === f.asistencia_id && edicion.soloNombre && <form className="form-grid entrada-formulario" onSubmit={confirmarBaja ? e => e.preventDefault() : guardarNombre}>
         <label>Nombre y apellido<input autoFocus required maxLength={120} value={edicion.nombre}
           onChange={e => cambiar('nombre',e.target.value.replace(/(^|\s)(\p{L})/gu,s => s.toLocaleUpperCase('es')))} /></label>
         {errorNombre && <p role="alert">{errorNombre}</p>}
-        <button className="primary-button" disabled={guardando}>Guardar nombre</button>
+        {!confirmarBaja && <button className="primary-button" disabled={guardando}>Guardar nombre</button>}
+        {confirmarBaja ? <div role="group" aria-label="Confirmar eliminación">
+          <p>¿Eliminar la asistencia de {edicion.anterior}? Se quitará del turno y de los pendientes.</p>
+          <button type="button" className="promo-delete-expanded" disabled={guardando} onClick={eliminarPendiente}>Sí, eliminar asistencia</button>
+        </div> : <button type="button" className="promo-delete-expanded" disabled={guardando} onClick={() => pedirBaja(true)}>Eliminar asistencia</button>}
         <button className="cancel-button" type="button" disabled={guardando} onClick={() => editar(null)}>Cancelar</button>
       </form>}
       {edicion?.id === f.asistencia_id && !edicion.soloNombre && <form onSubmit={completar} className="form-grid entrada-formulario">
@@ -121,11 +139,11 @@ export function TareasInicio({ puedeEditarPendiente, avisos, recibos, clientes, 
           <label>Nombre y apellido<input required value={edicion.nombre} onChange={e => cambiar('nombre',e.target.value)} /></label>
           <label>Teléfono<input required inputMode="tel" pattern="[0-9]{8}" maxLength={8} value={edicion.telefono} onChange={e => cambiar('telefono',e.target.value)} /></label>
           <label>Plan<SelectorOpcion options={['Mensual','Quincenal']} value={edicion.tipo} onChange={v => cambiar('tipo',v)} /></label>
-          <label>Inicio de la membresía<SelectorFecha enFlujo value={edicion.fechaInicio} onChange={v => cambiar('fechaInicio',v)} /></label>
-          <label>Vencimiento actual<SelectorFecha enFlujo value={edicion.vencimiento} onChange={v => cambiar('vencimiento',v)} /></label>
+          <label>Inicio de la membresía<SelectorFecha value={edicion.fechaInicio} onChange={v => cambiar('fechaInicio',v)} /></label>
+          <label>Vencimiento actual<SelectorFecha value={edicion.vencimiento} onChange={v => cambiar('vencimiento',v)} /></label>
         </>}
         <button className="primary-button" disabled={guardando || (!edicion.existente && (!edicion.fechaInicio || !edicion.vencimiento))}>Guardar ficha y vincular asistencia</button>
-        <button type="button" className="secondary-button" disabled={guardando} onClick={() => editar(null)}>Cancelar</button>
+        <button type="button" className="cancel-button" disabled={guardando} onClick={() => editar(null)}>Cancelar</button>
       </form>}
     </li>)}</ul>
   </section>
