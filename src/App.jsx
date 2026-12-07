@@ -1,3 +1,4 @@
+import { TareasInicio } from './EntradasPendientes'
 import CierreEfectivo from './CierreEfectivo'
 import FamiliasClientes from './FamiliasClientes'
 import { tipoPaqueteNavidad, precioNavidad, promocionDisponible, registrarPaquete } from './promocionNavidad'
@@ -849,7 +850,7 @@ useEffect(() => {
       setClientes(Array.isArray(data.clientes) ? data.clientes : [])
       setPromociones(Array.isArray(data.promociones) ? data.promociones : [])
       setConfiguracionAvisos(
-        Array.isArray(data.configuracion_avisos) ? data.configuracion_avisos : []
+        base => base.map(aviso => (data.configuracion_avisos || []).find(item => item.diasAntes === aviso.diasAntes) || aviso)
       )
       setRegistrosVentas(Array.isArray(data.registros_ventas) ? data.registros_ventas : [])
       const catalogoGuardado = Array.isArray(data.productos_venta) ? data.productos_venta : []
@@ -2413,6 +2414,8 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
         {/* INICIO */}
         {seccion === 'Inicio' && (
           <>
+            <TareasInicio clientes={fichasClientes} SelectorFecha={SelectorFecha} SelectorOpcion={SelectorOpcion}
+              alCompletar={ficha => setClientes(prev => prev.some(c => String(c.id) === String(ficha.id)) ? prev : [...prev,ficha])} avisos={fichasClientes.filter(c => obtenerAvisoPendiente(c)).length} recibos={errorRecibosRecepcion ? null : recibosRecepcion.length} />
             <section className="content-card recepcion-recibos" aria-labelledby="titulo-recibos-recepcion">
               <h3 id="titulo-recibos-recepcion">Recibos pendientes por enviar</h3>
               {errorRecibosRecepcion && <p role="alert">{errorRecibosRecepcion}</p>}
@@ -2451,7 +2454,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
               <span>● SISTEMA LOCAL</span>
             </div>
 
-            <div className="content-card reminders-card">
+            <div id="avisos-del-dia" className="content-card reminders-card">
               <div className="reminders-heading">
                 <div>
                   <h3><Bell size={18} /> Vencimientos y recordatorios</h3>

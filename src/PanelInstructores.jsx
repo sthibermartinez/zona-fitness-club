@@ -1,3 +1,4 @@
+import { EntradaSinFicha } from './EntradasPendientes'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Users, Sun, Moon } from 'lucide-react'
 import { supabase } from './supabase'
@@ -588,6 +589,7 @@ useEffect(() => {
                 </div>
               </form>
             ) : <>
+              <EntradaSinFicha key={turno.turno_id} turno={turno.turno_id} />
               <button type="button" className="pi-boton pi-boton-primario caja-acceso-visita"
                 onClick={() => setBorradorVisita({ nombre: !seleccionado && resultados.length === 0 && /\p{L}/u.test(busqueda) ? busqueda.trim() : '' })}>
                 Agregar visita

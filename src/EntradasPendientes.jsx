@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react'
+import { supabase } from './supabase'
+
+export function EntradaSinFicha({ turno }) {
+  const [abierto, abrir] = useState(false)
+  const [nombre, cambiar] = useState('')
+  const [mensaje, avisar] = useState('')
+  const [ocupado, guardar] = useState(false)
+  async function registrar(e) {
+    e.preventDefault()
+    if (ocupado) return
+    guardar(true)
+    try {
+      const { error } = await supabase.rpc('anotar_entrada_sin_ficha', { p_turno: turno, p_nombre: nombre.trim() })
+      if (error) throw error
+      avisar('Asistencia registrada y pendiente de revisión en Administración.')
+      cambiar('')
+      abrir(false)
+    } catch (error) { avisar(error.message || 'No se pudo registrar la asistencia.') }
+    finally { guardar(false) }
+  }
+  return <div style={{marginBlock: 12}}>
+    <button type="button" className="pi-boton pi-boton-secundario" aria-expanded={abierto} disabled={ocupado}
+      onClick={() => { abrir(!abierto); avisar('') }}>{abierto ? 'Cancelar' : 'Registrar cliente sin ficha'}</button>
+    {abierto && <form onSubmit={registrar}>
+      <label>Nombre y apellido<input className="pi-buscador" autoFocus required maxLength={120}
+        value={nombre} onChange={e => cambiar(e.target.value.replace(/(^|\s)(\p{L})/gu, s => s.toLocaleUpperCase('es')))} /></label>
+      <p>Usa esta opción si el cliente ya entrena aquí y falta su ficha. Para cobrar Q15 usa Agregar visita.</p>
+      <button className="pi-boton pi-boton-primario" disabled={ocupado || !/\S\s+\S/.test(nombre)}>Registrar asistencia</button>
+    </form>}
+    <span role="status">{mensaje}</span>
+  </div>
+}
+
+export function TareasInicio({ avisos, recibos, clientes, alCompletar, SelectorFecha, SelectorOpcion }) {
+  const [filas, listar] = useState(null)
+  const [mensaje, avisar] = useState('')
+  const [version, recargar] = useState(0)
+  useEffect(() => {
+    let vigente = true
+    async function cargar() {
+      const { data, error } = await supabase.from('entradas_sin_ficha').select('*').is('revisada', null).order('creada')
+      if (!vigente) return
+      if (error) avisar('No se pudieron consultar las asistencias pendientes.')
+      else { listar(data); avisar('') }
+    }
+    cargar()
+    const timer = setInterval(cargar, 30000)
+    return () => { vigente = false; clearInterval(timer) }
+  }, [version])
+  const [edicion, editar] = useState(null)
+  const [guardando, guardar] = useState(false)
+  const cambiar = (campo, valor) => editar(prev => ({ ...prev, [campo]: valor }))
+  async function completar(evento) {
+    evento.preventDefault()
+    if (guardando) return
+    guardar(true)
+    try {
+      const { data, error } = await supabase.rpc('completar_entrada', {
+        p_entrada: edicion.id, p_existente: edicion.existente || null, p_datos: edicion
+      })
+      if (error) throw error
+      alCompletar(data)
+      editar(null)
+      recargar(n => n + 1)
+    } catch (error) { avisar(error.message || 'No se pudo guardar la ficha.') }
+    finally { guardar(false) }
+  }
+  return <section className="content-card recepcion-recibos">
+    <h3>Tareas del día</h3>
+    <nav aria-label="Tareas del día" style={{display:'flex',flexWrap:'wrap',gap:12,marginBlock:16}}>
+      {[[avisos,'Recordatorios','avisos-del-dia'],[recibos,'Recibos por enviar','titulo-recibos-recepcion'],[filas?.length,'Asistencias sin ficha','sin-ficha']].map(([n,texto,id]) =>
+        <button className="secondary-button" key={id} onClick={() => document.getElementById(id)?.scrollIntoView({block:'center'})}>{texto} · {n ?? '…'}</button>)}
+    </nav>
+    <h4 id="sin-ficha">Asistencias pendientes de ficha</h4>
+    {mensaje && <p role="alert">{mensaje}</p>}
+    {filas?.length === 0 && <p>Al día. Todas las asistencias están revisadas.</p>}
+    <ul className="recepcion-recibos-lista">{filas?.map(f => <li key={f.asistencia_id}>
+      <div><strong>{f.nombre}</strong><p>{new Date(f.creada).toLocaleString('es-GT',{timeZone:'America/Guatemala'})} · Turno {f.turno} · {f.instructor}</p></div>
+      <button className="secondary-button" disabled={guardando} onClick={() => editar({id:f.asistencia_id,nombre:f.nombre,telefono:'',tipo:'Mensual',fechaInicio:'',vencimiento:'',existente:''})}>Completar ficha</button>
+      {edicion?.id === f.asistencia_id && <form onSubmit={completar} style={{display:'grid',gap:12,width:'100%'}}>
+        <label>Ficha del directorio<select value={edicion.existente} onChange={e => cambiar('existente',e.target.value)}>
+          <option value="">Crear ficha con la membresía actual</option>
+          {clientes.map(c => <option key={c.id} value={c.id}>{c.nombre} · {c.telefono}</option>)}
+        </select></label>
+        {!edicion.existente && <>
+          <label>Nombre y apellido<input required value={edicion.nombre} onChange={e => cambiar('nombre',e.target.value)} /></label>
+          <label>Teléfono<input required inputMode="tel" pattern="[0-9]{8}" maxLength={8} value={edicion.telefono} onChange={e => cambiar('telefono',e.target.value)} /></label>
+          <label>Plan<SelectorOpcion options={['Mensual','Quincenal']} value={edicion.tipo} onChange={v => cambiar('tipo',v)} /></label>
+          <label>Inicio de la membresía<SelectorFecha enFlujo value={edicion.fechaInicio} onChange={v => cambiar('fechaInicio',v)} /></label>
+          <label>Vencimiento actual<SelectorFecha enFlujo value={edicion.vencimiento} onChange={v => cambiar('vencimiento',v)} /></label>
+        </>}
+        <button className="primary-button" disabled={guardando || (!edicion.existente && (!edicion.fechaInicio || !edicion.vencimiento))}>Guardar ficha y vincular asistencia</button>
+        <button type="button" className="secondary-button" disabled={guardando} onClick={() => editar(null)}>Cancelar</button>
+      </form>}
+    </li>)}</ul>
+  </section>
+}
