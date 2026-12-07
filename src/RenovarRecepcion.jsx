@@ -1,3 +1,4 @@
+import { corregirApellidosConocidos } from './apellidosConocidos'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import { avisarVentaRegistrada, nombreVisitanteValido } from './CajaTurno'
@@ -57,7 +58,7 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
       supabase.rpc('renovar_en_recepcion', {
         p_cliente: clienteId === null ? null : String(clienteId), p_tipo: tipo, p_promocion_id: promocion || null,
         ...(anticipado && { p_anticipado: true }),
-        ...(alta && { p_nombre: nombreLimpio, p_telefono: telefono, p_metodo: metodo, ...(familiaId && { p_familia: familiaId }) })
+        ...(alta && { p_nombre: corregirApellidosConocidos(nombreLimpio), p_telefono: telefono, p_metodo: metodo, ...(familiaId && { p_familia: familiaId }) })
       }).then(({ data, error }) => {
         if (!activo) return
         if (error) {
@@ -76,7 +77,7 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
     const datos = pendiente || { p_operacion: crypto.randomUUID(), p_cliente: clienteId === null ? null : String(clienteId), p_tipo: tipo,
       p_promocion_id: promocion || null, p_turno: turno, p_previa: previa,
       ...(anticipado && { p_anticipado: true }),
-      ...(alta && { p_nombre: nombreLimpio, p_telefono: telefono, p_metodo: metodo, ...(familiaId && { p_familia: familiaId }) }) }
+      ...(alta && { p_nombre: corregirApellidosConocidos(nombreLimpio), p_telefono: telefono, p_metodo: metodo, ...(familiaId && { p_familia: familiaId }) }) }
     try { sessionStorage.setItem(clave, JSON.stringify(datos)) } catch {
       setError('Habilita el almacenamiento de esta pestaña para poder confirmar el cobro.')
       return

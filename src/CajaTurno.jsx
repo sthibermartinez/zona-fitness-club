@@ -1,3 +1,4 @@
+import { corregirApellidosConocidos } from './apellidosConocidos'
 import { useEffect, useRef, useState } from 'react'
 import { Package, UserRound } from 'lucide-react'
 import { supabase } from './supabase'
@@ -30,7 +31,7 @@ const partes = texto => texto.trim().replace(/\s+/g, ' ')
 export const nombreVisitanteValido = /^[\p{L}][\p{L} .'’-]* [\p{L}][\p{L}.'’-]* [\p{L}][\p{L}.'’-]*$/u
 
 function capitalizarNombreVisitante(texto) {
-  return texto.replace(/(^|\s)(\p{L})/gu,
+  return corregirApellidosConocidos(texto).replace(/(^|\s)(\p{L})/gu,
     (_, espacio, inicial) => espacio + inicial.toLocaleUpperCase('es-GT'))
 }
 

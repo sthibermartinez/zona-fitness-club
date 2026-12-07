@@ -1,3 +1,4 @@
+import { corregirApellidosConocidos } from './apellidosConocidos'
 import { useEffect, useRef, useState } from 'react'
 import { Folder, Plus, Ruler, Save } from 'lucide-react'
 import { supabase } from './supabase'
@@ -274,7 +275,7 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
       return
     }
     if (!turnoActivo) return
-    const nombre = persona.nombre.trim().replace(/\s+/g, ' ')
+    const nombre = corregirApellidosConocidos(persona.nombre.trim().replace(/\s+/g, ' '))
     if (nueva && (!/^[\p{L}][\p{L} .’'-]* [\p{L}][\p{L}.’'-]* [\p{L}][\p{L}.’'-]*$/u.test(nombre) || !/^\d{8}$/.test(persona.telefono))) {
       setError('Escribe un nombre y dos apellidos, y un teléfono de 8 dígitos.')
       return

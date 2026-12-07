@@ -1,3 +1,4 @@
+import { corregirApellidosConocidos } from './apellidosConocidos'
 import { TareasInicio } from './EntradasPendientes'
 import CierreEfectivo from './CierreEfectivo'
 import FamiliasClientes from './FamiliasClientes'
@@ -52,7 +53,7 @@ function obtenerFecha() {
 }
 // Poner mayúscula inicial en cada palabra de un nombre
 function convertirNombre(texto) {
-  return texto.replace(/(^|\s)(\p{L})/gu,
+  return corregirApellidosConocidos(texto).replace(/(^|\s)(\p{L})/gu,
     (_, espacio, letra) => espacio + letra.toLocaleUpperCase('es-GT'))
 }
 
