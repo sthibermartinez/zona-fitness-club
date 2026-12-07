@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Bell, Receipt, UserPlus, ChevronRight } from 'lucide-react'
+import './TareasInicio.css'
 import { supabase } from './supabase'
 
 export function EntradaSinFicha({ turno }) {
@@ -20,7 +22,7 @@ export function EntradaSinFicha({ turno }) {
     finally { guardar(false) }
   }
   return <div style={{marginBlock: 12}}>
-    <button type="button" className="pi-boton pi-boton-secundario" aria-expanded={abierto} disabled={ocupado}
+    <button type="button" className={`pi-boton ${abierto ? 'pi-boton-secundario' : 'pi-boton-primario'}`} aria-expanded={abierto} disabled={ocupado}
       onClick={() => { abrir(!abierto); avisar('') }}>{abierto ? 'Cancelar' : 'Registrar cliente sin ficha'}</button>
     {abierto && <form onSubmit={registrar}>
       <label>Nombre y apellido<input className="pi-buscador" autoFocus required maxLength={120}
@@ -68,9 +70,13 @@ export function TareasInicio({ avisos, recibos, clientes, alCompletar, SelectorF
   }
   return <section className="content-card recepcion-recibos">
     <h3>Tareas del día</h3>
-    <nav aria-label="Tareas del día" style={{display:'flex',flexWrap:'wrap',gap:12,marginBlock:16}}>
-      {[[avisos,'Recordatorios','avisos-del-dia'],[recibos,'Recibos por enviar','titulo-recibos-recepcion'],[filas?.length,'Asistencias sin ficha','sin-ficha']].map(([n,texto,id]) =>
-        <button className="secondary-button" key={id} onClick={() => document.getElementById(id)?.scrollIntoView({block:'center'})}>{texto} · {n ?? '…'}</button>)}
+    <nav className="tareas-enlaces" aria-label="Tareas del día">
+      {[[avisos,'Recordatorios','avisos-del-dia',Bell],[recibos,'Recibos por enviar','titulo-recibos-recepcion',Receipt],[filas?.length,'Asistencias sin ficha','sin-ficha',UserPlus]].map(([cantidad,texto,id,Icono]) =>
+        <a key={id} href={`#${id}`}>
+          <Icono className="tarea-icono" size={18} aria-hidden="true" />
+          <span>{texto}</span><strong>{cantidad ?? '…'}</strong>
+          <ChevronRight size={16} aria-hidden="true" />
+        </a>)}
     </nav>
     <h4 id="sin-ficha">Asistencias pendientes de ficha</h4>
     {mensaje && <p role="alert">{mensaje}</p>}

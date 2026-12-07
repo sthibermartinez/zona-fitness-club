@@ -1,0 +1,25 @@
+.tareas-enlaces {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 12px;
+  margin: 18px 0 26px;
+}
+.tareas-enlaces a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 52px;
+  padding: 10px 14px;
+  background: #fafafa;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  color: #222;
+  text-decoration: none;
+  font-weight: 650;
+}
+.dark-mode .tareas-enlaces a { color: #fafafa; background: #292929; border-color: #444; }
+.tareas-enlaces a:hover, .tareas-enlaces a:focus-visible { border-color: #d5aa00; }
+.tareas-enlaces a:focus-visible { outline: 2px solid #d5aa00; outline-offset: 2px; }
+.tareas-enlaces .tarea-icono { flex-shrink: 0; }
+.tareas-enlaces strong { margin-left: auto; padding: 3px 9px; background: #f5c400; color: #161616; border-radius: 8px; }
+#avisos-del-dia, #titulo-recibos-recepcion, #sin-ficha { scroll-margin-top: 6rem; }

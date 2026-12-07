@@ -589,7 +589,6 @@ useEffect(() => {
                 </div>
               </form>
             ) : <>
-              <EntradaSinFicha key={turno.turno_id} turno={turno.turno_id} />
               <button type="button" className="pi-boton pi-boton-primario caja-acceso-visita"
                 onClick={() => setBorradorVisita({ nombre: !seleccionado && resultados.length === 0 && /\p{L}/u.test(busqueda) ? busqueda.trim() : '' })}>
                 Agregar visita
@@ -626,6 +625,7 @@ useEffect(() => {
               <p className="pi-texto">No se encontraron clientes con ese dato.</p>
             )}
 
+            {!seleccionado && <EntradaSinFicha key={turno.turno_id} turno={turno.turno_id} />}
             {!seleccionado && <RenovarRecepcion turno={turno.turno_id} operador={perfil.id} SelectorOpcion={SelectorOpcion}
               nombreInicial={!buscando && resultados.length === 0 && /\p{L}/u.test(busqueda) ? busqueda.trim() : ''}
               onCobro={registro => {
