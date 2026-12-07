@@ -68,8 +68,9 @@ export function TareasInicio({ avisos, recibos, clientes, alCompletar, SelectorF
     } catch (error) { avisar(error.message || 'No se pudo guardar la ficha.') }
     finally { guardar(false) }
   }
-  return <section className="content-card recepcion-recibos">
-    <h3>Tareas del día</h3>
+  return <>
+    <section className="content-card" aria-labelledby="tareas-titulo">
+    <h3 id="tareas-titulo">Tareas del día</h3>
     <nav className="tareas-enlaces" aria-label="Tareas del día">
       {[[avisos,'Recordatorios','avisos-del-dia',Bell],[recibos,'Recibos por enviar','titulo-recibos-recepcion',Receipt],[filas?.length,'Asistencias sin ficha','sin-ficha',UserPlus]].map(([cantidad,texto,id,Icono]) =>
         <a key={id} href={`#${id}`}>
@@ -78,17 +79,17 @@ export function TareasInicio({ avisos, recibos, clientes, alCompletar, SelectorF
           <ChevronRight size={16} aria-hidden="true" />
         </a>)}
     </nav>
-    <h4 id="sin-ficha">Asistencias pendientes de ficha</h4>
+    </section>
+    <section className="content-card recepcion-recibos" aria-labelledby="sin-ficha">
+    <h3 id="sin-ficha">Asistencias sin ficha</h3>
     {mensaje && <p role="alert">{mensaje}</p>}
     {filas?.length === 0 && <p>Al día. Todas las asistencias están revisadas.</p>}
-    <ul className="recepcion-recibos-lista">{filas?.map(f => <li key={f.asistencia_id}>
-      <div><strong>{f.nombre}</strong><p>{new Date(f.creada).toLocaleString('es-GT',{timeZone:'America/Guatemala'})} · Turno {f.turno} · {f.instructor}</p></div>
-      <button className="secondary-button" disabled={guardando} onClick={() => editar({id:f.asistencia_id,nombre:f.nombre,telefono:'',tipo:'Mensual',fechaInicio:'',vencimiento:'',existente:''})}>Completar ficha</button>
-      {edicion?.id === f.asistencia_id && <form onSubmit={completar} style={{display:'grid',gap:12,width:'100%'}}>
-        <label>Ficha del directorio<select value={edicion.existente} onChange={e => cambiar('existente',e.target.value)}>
-          <option value="">Crear ficha con la membresía actual</option>
-          {clientes.map(c => <option key={c.id} value={c.id}>{c.nombre} · {c.telefono}</option>)}
-        </select></label>
+    <ul className="recepcion-recibos-lista">{filas?.map(f => <li className="recepcion-recibo entrada-pendiente" key={f.asistencia_id}>
+      <div className="recepcion-recibo-cliente"><strong>{f.nombre}</strong><time dateTime={f.creada}>{new Date(f.creada).toLocaleString('es-GT',{timeZone:'America/Guatemala'})} · Turno {f.turno} · {f.instructor}</time></div>
+      <button className="primary-button" disabled={guardando} onClick={() => editar({id:f.asistencia_id,nombre:f.nombre,telefono:'',tipo:'Mensual',fechaInicio:'',vencimiento:'',existente:''})}>Completar ficha</button>
+      {edicion?.id === f.asistencia_id && <form onSubmit={completar} className="form-grid entrada-formulario">
+        <label>Ficha del directorio<SelectorOpcion value={edicion.existente} onChange={v => cambiar('existente', v)}
+          options={[{value:'',label:'Crear ficha con la membresía actual'}, ...clientes.map(c => ({value:String(c.id),label:[c.nombre,c.telefono].filter(Boolean).join(' · ')}))]} /></label>
         {!edicion.existente && <>
           <label>Nombre y apellido<input required value={edicion.nombre} onChange={e => cambiar('nombre',e.target.value)} /></label>
           <label>Teléfono<input required inputMode="tel" pattern="[0-9]{8}" maxLength={8} value={edicion.telefono} onChange={e => cambiar('telefono',e.target.value)} /></label>
@@ -101,4 +102,5 @@ export function TareasInicio({ avisos, recibos, clientes, alCompletar, SelectorF
       </form>}
     </li>)}</ul>
   </section>
+  </>
 }

@@ -2414,6 +2414,14 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
         {/* INICIO */}
         {seccion === 'Inicio' && (
           <>
+            <div className="welcome">
+              <div>
+                <h2>¡Bienvenido a Zona Fitness Club!</h2>
+                <p>Este es el resumen de tu gimnasio.</p>
+              </div>
+              <span>● SISTEMA LOCAL</span>
+            </div>
+
             <TareasInicio clientes={fichasClientes} SelectorFecha={SelectorFecha} SelectorOpcion={SelectorOpcion}
               alCompletar={ficha => setClientes(prev => prev.some(c => String(c.id) === String(ficha.id)) ? prev : [...prev,ficha])} avisos={fichasClientes.filter(c => obtenerAvisoPendiente(c)).length} recibos={errorRecibosRecepcion ? null : recibosRecepcion.length} />
             <section className="content-card recepcion-recibos" aria-labelledby="titulo-recibos-recepcion">
@@ -2445,14 +2453,6 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                 })}
               </ul>}
             </section>
-
-            <div className="welcome">
-              <div>
-                <h2>¡Bienvenido a Zona Fitness!</h2>
-                <p>Este es el resumen de tu gimnasio.</p>
-              </div>
-              <span>● SISTEMA LOCAL</span>
-            </div>
 
             <div id="avisos-del-dia" className="content-card reminders-card">
               <div className="reminders-heading">
