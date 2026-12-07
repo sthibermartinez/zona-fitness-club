@@ -34,7 +34,7 @@ export function EntradaSinFicha({ turno }) {
   </div>
 }
 
-export function TareasInicio({ avisos, recibos, clientes, alCompletar, SelectorFecha, SelectorOpcion }) {
+export function TareasInicio({ puedeEditarPendiente, avisos, recibos, clientes, alCompletar, SelectorFecha, SelectorOpcion }) {
   const [filas, listar] = useState(null)
   const [mensaje, avisar] = useState('')
   const [version, recargar] = useState(0)
@@ -53,6 +53,22 @@ export function TareasInicio({ avisos, recibos, clientes, alCompletar, SelectorF
   const [edicion, editar] = useState(null)
   const [guardando, guardar] = useState(false)
   const cambiar = (campo, valor) => editar(prev => ({ ...prev, [campo]: valor }))
+  const [errorNombre, setErrorNombre] = useState('')
+  async function guardarNombre(evento) {
+    evento.preventDefault()
+    if (guardando) return
+    guardar(true)
+    setErrorNombre('')
+    try {
+      const { error } = await supabase.rpc('editar_nombre_asistencia_pendiente', {
+        p_id: edicion.id, p_anterior: edicion.anterior, p_nombre: edicion.nombre
+      })
+      if (error) throw error
+      editar(null)
+      recargar(n => n + 1)
+    } catch (error) { setErrorNombre(error.message || 'No se pudo guardar el nombre.') }
+    finally { guardar(false) }
+  }
   async function completar(evento) {
     evento.preventDefault()
     if (guardando) return
@@ -86,8 +102,19 @@ export function TareasInicio({ avisos, recibos, clientes, alCompletar, SelectorF
     {filas?.length === 0 && <p>Al día. Todas las asistencias están revisadas.</p>}
     <ul className="recepcion-recibos-lista">{filas?.map(f => <li className="recepcion-recibo entrada-pendiente" key={f.asistencia_id}>
       <div className="recepcion-recibo-cliente"><strong>{f.nombre}</strong><time dateTime={f.creada}>{new Date(f.creada).toLocaleString('es-GT',{timeZone:'America/Guatemala'})} · Turno {f.turno} · {f.instructor}</time></div>
+      <div className="entrada-acciones">
+        {puedeEditarPendiente && <button type="button" className="cancel-button" disabled={guardando}
+          onClick={() => { setErrorNombre(''); editar({id:f.asistencia_id,soloNombre:true,nombre:f.nombre,anterior:f.nombre}) }}>Editar</button>}
       <button className="primary-button" disabled={guardando} onClick={() => editar({id:f.asistencia_id,nombre:f.nombre,telefono:'',tipo:'Mensual',fechaInicio:'',vencimiento:'',existente:''})}>Completar ficha</button>
-      {edicion?.id === f.asistencia_id && <form onSubmit={completar} className="form-grid entrada-formulario">
+      </div>
+      {edicion?.id === f.asistencia_id && edicion.soloNombre && <form className="form-grid entrada-formulario" onSubmit={guardarNombre}>
+        <label>Nombre y apellido<input autoFocus required maxLength={120} value={edicion.nombre}
+          onChange={e => cambiar('nombre',e.target.value.replace(/(^|\s)(\p{L})/gu,s => s.toLocaleUpperCase('es')))} /></label>
+        {errorNombre && <p role="alert">{errorNombre}</p>}
+        <button className="primary-button" disabled={guardando}>Guardar nombre</button>
+        <button className="cancel-button" type="button" disabled={guardando} onClick={() => editar(null)}>Cancelar</button>
+      </form>}
+      {edicion?.id === f.asistencia_id && !edicion.soloNombre && <form onSubmit={completar} className="form-grid entrada-formulario">
         <label>Ficha del directorio<SelectorOpcion value={edicion.existente} onChange={v => cambiar('existente', v)}
           options={[{value:'',label:'Crear ficha con la membresía actual'}, ...clientes.map(c => ({value:String(c.id),label:[c.nombre,c.telefono].filter(Boolean).join(' · ')}))]} /></label>
         {!edicion.existente && <>

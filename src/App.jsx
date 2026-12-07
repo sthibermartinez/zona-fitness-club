@@ -2422,7 +2422,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
               <span>● SISTEMA LOCAL</span>
             </div>
 
-            <TareasInicio clientes={fichasClientes} SelectorFecha={SelectorFecha} SelectorOpcion={SelectorOpcion}
+            <TareasInicio puedeEditarPendiente={user.id === '957283e7-1a4b-46b9-a1dd-81b941b10a92'} clientes={fichasClientes} SelectorFecha={SelectorFecha} SelectorOpcion={SelectorOpcion}
               alCompletar={ficha => setClientes(prev => prev.some(c => String(c.id) === String(ficha.id)) ? prev : [...prev,ficha])} avisos={fichasClientes.filter(c => obtenerAvisoPendiente(c)).length} recibos={errorRecibosRecepcion ? null : recibosRecepcion.length} />
             <section className="content-card recepcion-recibos" aria-labelledby="titulo-recibos-recepcion">
               <h3 id="titulo-recibos-recepcion">Recibos pendientes por enviar</h3>
