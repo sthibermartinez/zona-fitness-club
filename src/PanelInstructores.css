@@ -581,3 +581,11 @@
 .pi-instrucciones li + li {
   margin-top: 6px;
 }
+
+.pi-entrada-pendiente { margin-block: 16px; }
+.pi-entrada-pendiente form { display: grid; gap: 16px; }
+.pi-entrada-pendiente .pi-buscador { margin: 0; }
+.pi-entrada-pendiente p { margin: 0; color: var(--pi-suave); line-height: 1.5; }
+.pi-entrada-acciones { display: flex; flex-wrap: wrap; gap: 12px; }
+.pi-entrada-acciones .pi-boton { width: auto; }
+.pi-entrada-pendiente [role="status"]:not(:empty) { display: block; margin-top: 12px; }

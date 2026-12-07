@@ -21,15 +21,20 @@ export function EntradaSinFicha({ turno }) {
     } catch (error) { avisar(error.message || 'No se pudo registrar la asistencia.') }
     finally { guardar(false) }
   }
-  return <div style={{marginBlock: 12}}>
-    <button type="button" className={`pi-boton ${abierto ? 'pi-boton-secundario' : 'pi-boton-primario'}`} aria-expanded={abierto} disabled={ocupado}
-      onClick={() => { abrir(!abierto); avisar('') }}>{abierto ? 'Cancelar' : 'Registrar cliente sin ficha'}</button>
-    {abierto && <form onSubmit={registrar}>
-      <label>Nombre y apellido<input className="pi-buscador" autoFocus required maxLength={120}
-        value={nombre} onChange={e => cambiar(e.target.value.replace(/(^|\s)(\p{L})/gu, s => s.toLocaleUpperCase('es')))} /></label>
-      <p>Usa esta opción si el cliente ya entrena aquí y falta su ficha. Para cobrar Q15 usa Agregar visita.</p>
-      <button className="pi-boton pi-boton-primario" disabled={ocupado || !/\S\s+\S/.test(nombre)}>Registrar asistencia</button>
-    </form>}
+  return <div className="pi-entrada-pendiente">
+    {!abierto ? <button type="button" className="pi-boton pi-boton-primario"
+      onClick={() => { abrir(true); avisar('') }}>Registrar cliente sin ficha</button> :
+      <form onSubmit={registrar}>
+        <input className="pi-buscador" aria-label="Nombre y apellido" placeholder="Nombre y apellido"
+          autoFocus required maxLength={120} value={nombre}
+          onChange={e => cambiar(e.target.value.replace(/(^|\s)(\p{L})/gu, s => s.toLocaleUpperCase('es')))} />
+        <p>Para clientes que ya entrenan aquí. Para cobrar Q15, usa <strong>Agregar visita</strong>.</p>
+        <div className="pi-entrada-acciones">
+          <button type="submit" className="pi-boton pi-boton-primario" disabled={ocupado || !/\S\s+\S/.test(nombre)}>Registrar asistencia</button>
+          <button type="button" className="pi-boton pi-boton-secundario" disabled={ocupado}
+            onClick={() => { abrir(false); avisar('') }}>Cancelar</button>
+        </div>
+      </form>}
     <span role="status">{mensaje}</span>
   </div>
 }
