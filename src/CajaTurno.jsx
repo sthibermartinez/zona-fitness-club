@@ -42,14 +42,14 @@ export function Visitante({ valor, cambiar, enAsistencia = false }) {
 
   useEffect(() => {
     if (id || texto.trim().length < 2) return
-    let vigente = true
+    const control = new AbortController()
     const timer = setTimeout(async () => {
-      const respuesta = await supabase.rpc('buscar_visitantes', { p_texto: partes(texto) })
-      if (!vigente) return
+      const respuesta = await supabase.rpc('buscar_visitantes', { p_texto: partes(texto) }).abortSignal(control.signal)
+      if (control.signal.aborted) return
       setResultados(respuesta.data || [])
       setError(respuesta.error ? 'No se pudo buscar el visitante. Edita el nombre para reintentar.' : '')
-    }, 250)
-    return () => { vigente = false; clearTimeout(timer) }
+    }, 90)
+    return () => { control.abort(); clearTimeout(timer) }
   }, [id, texto])
 
   return <div className="caja-visitante">
@@ -84,7 +84,7 @@ export function Visitante({ valor, cambiar, enAsistencia = false }) {
 }
 
 const camposArticulos = 'linea,nombre,cantidad,precio_unitario'
-const camposVentaAdmin = `nombre_cajero,metodo_pago,nombre_comprador,ventas_detalle(${camposArticulos},ventas_asistencias(visitantes(nombre)))`
+const camposVentaAdmin = `anulador:perfiles!ventas_anulada_por_fkey(nombre_completo),nombre_cajero,metodo_pago,nombre_comprador,ventas_detalle(${camposArticulos},ventas_asistencias(visitantes(nombre)))`
 
 function ArticulosVenta({ articulos }) {
   return <ul className="caja-articulos">
@@ -114,7 +114,40 @@ function UltimaVenta({ venta }) {
 }
 
 function TablaVentas({ ventas, turnos }) {
-  return <div className="table-container caja-tabla" role="region" aria-label="Ventas de la hoja de caja" tabIndex={0}>
+  const [ventaElegida, elegirVenta] = useState(null)
+  const [motivo, setMotivo] = useState('')
+  const [mensajeAnulacion, setMensajeAnulacion] = useState('')
+  const [anulando, setAnulando] = useState(false)
+
+  async function confirmar(evento) {
+    evento.preventDefault()
+    if (anulando) return
+    setAnulando(true)
+    setMensajeAnulacion('')
+    try {
+      const { error } = await supabase.rpc('anular_venta', { p_venta: ventaElegida, p_motivo: motivo })
+      if (error) throw error
+      elegirVenta(null)
+      setMensajeAnulacion('Cobro anulado.')
+      avisarVentaRegistrada(true)
+    } catch (error) {
+      setMensajeAnulacion(error.message || 'No se pudo confirmar la anulación.')
+    } finally {
+      setAnulando(false)
+    }
+  }
+  return <>
+    {ventaElegida && <form className="content-card form-card" onSubmit={confirmar}>
+      <h4>Confirmar anulación de {dinero(ventas.find(venta => venta.id === ventaElegida)?.total ?? 0)}</h4>
+      <p>El motivo quedará guardado. Si ya recibiste el dinero, gestiona la devolución o registra el cobro correcto por separado.</p>
+      <div className="form-grid"><label>Motivo<input value={motivo} onChange={e => setMotivo(e.target.value)} required minLength={4} maxLength={250} disabled={anulando} /></label></div>
+      <div className="form-buttons">
+        <button type="button" className="cancel-button" disabled={anulando} onClick={() => elegirVenta(null)}>Cancelar</button>
+        <button className="primary-button" disabled={anulando}>Confirmar anulación</button>
+      </div>
+    </form>}
+    {mensajeAnulacion && <p role="status">{mensajeAnulacion}</p>}
+    <div className="table-container caja-tabla" role="region" aria-label="Ventas de la hoja de caja" tabIndex={0}>
     <table>
       <thead><tr>
         <th scope="col">Hora</th>
@@ -122,7 +155,7 @@ function TablaVentas({ ventas, turnos }) {
         <th scope="col">Detalle de venta</th>
         <th scope="col">Método de pago</th>
         <th scope="col">Cobrado por</th>
-        <th scope="col">Importe</th>
+        <th scope="col">Importe</th><th scope="col">Estado y acciones</th>
       </tr></thead>
       <tbody>{ventas.map(venta => (
         <tr key={venta.id}>
@@ -135,10 +168,14 @@ function TablaVentas({ ventas, turnos }) {
           <td>{venta.metodo_pago}</td>
           <td>{venta.nombre_cajero}</td>
           <td><strong>{dinero(venta.total)}</strong></td>
+          <td>{venta.anulada_en ? <><strong>Anulado</strong><p>{venta.motivo_anulacion}</p><small>{venta.anulador?.nombre_completo || 'Administración'} · {horaVenta(venta.anulada_en)}</small></>
+            : <button type="button" className="cancel-button" disabled={anulando || Boolean(ventaElegida)}
+              onClick={() => { elegirVenta(venta.id); setMotivo(''); setMensajeAnulacion('') }}>Anular</button>}</td>
         </tr>
       ))}</tbody>
     </table>
   </div>
+  </>
 }
 
 function HistorialCaja({ revision, soloUltima, turnoFiltro, turnos }) {
@@ -156,11 +193,11 @@ function HistorialCaja({ revision, soloUltima, turnoFiltro, turnos }) {
       const registros = []
       for (let offset = 0; ; offset += 200) {
         let consulta = supabase.from('ventas')
-          .select(`id,cobrada_en,total,turno_id,${soloUltima
+          .select(`id,cobrada_en,total,turno_id,anulada_en,motivo_anulacion,${soloUltima
             ? `metodo_pago,nombre_comprador,ventas_detalle(${camposArticulos})`
             : camposVentaAdmin}`)
           .order('cobrada_en', { ascending: !soloUltima }).order('id')
-        consulta = soloUltima ? consulta.limit(1) : consulta
+        consulta = soloUltima ? consulta.is('anulada_en', null).limit(1) : consulta
           .gte('cobrada_en', inicio.toISOString()).lt('cobrada_en', fin.toISOString()).range(offset, offset + 199)
         const { data, error } = await consulta
         if (!vigente || numeroConsulta !== consultaActual) return
@@ -175,7 +212,7 @@ function HistorialCaja({ revision, soloUltima, turnoFiltro, turnos }) {
     leer()
     const timer = setInterval(leer, 30000)
     function recibirAviso(evento) {
-      if (!soloUltima && evento.key === avisoDeVenta && evento.newValue) leer()
+      if (evento.key === avisoDeVenta && evento.newValue) leer()
     }
     window.addEventListener('storage', recibirAviso)
     window.addEventListener('focus', leer)
@@ -190,7 +227,7 @@ function HistorialCaja({ revision, soloUltima, turnoFiltro, turnos }) {
   }, [revision, soloUltima])
 
   const visibles = turnoFiltro ? ventas.filter(venta => String(venta.turno_id) === turnoFiltro) : ventas
-  const total = visibles.reduce((suma, venta) => suma + Math.round(Number(venta.total) * 100), 0) / 100
+  const total = visibles.filter(venta => !venta.anulada_en).reduce((suma, venta) => suma + Math.round(Number(venta.total) * 100), 0) / 100
   return <div className="caja-historial">
     <div className="caja-hoja-titulo">
       <div>

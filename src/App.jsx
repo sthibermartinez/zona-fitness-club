@@ -25,6 +25,7 @@ import './App.css'
 import './PanelMovil.css'
 import { supabase } from './supabase'
 import PanelInstructores, { CLAVE_CIERRE_TURNO, CLAVE_TURNO_SESION, PantallaAcceso } from './PanelInstructores'
+import VisitasAdmin from './VisitasAdmin'
 import AsistenciaAdmin from './AsistenciaAdmin'
 import GestionEmpleados from './GestionEmpleados'
 import CajaTurno from './CajaTurno'
@@ -4164,7 +4165,10 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
         )}
 
         {seccion === 'Asistencia' && (
-          <AsistenciaAdmin SelectorFecha={SelectorFecha} SelectorOpcion={SelectorOpcion} />
+          <>
+            <VisitasAdmin puedeEditar={user.id === '957283e7-1a4b-46b9-a1dd-81b941b10a92'} />
+            <AsistenciaAdmin SelectorFecha={SelectorFecha} SelectorOpcion={SelectorOpcion} />
+          </>
         )}
 
         {seccion === 'Instructores' && <GestionEmpleados />}

@@ -315,7 +315,7 @@ useEffect(() => {
     setProcesando(false)
   }
 
-  // Búsqueda de clientes (espera 300 ms después de escribir)
+  // Búsqueda de clientes
   useEffect(() => {
     const texto = busqueda.trim()
 
@@ -328,16 +328,17 @@ useEffect(() => {
     }
 
     solicitudBusqueda.current += 1
+    const control = new AbortController()
     const idSolicitud = solicitudBusqueda.current
     setBuscando(true)
 
     const temporizador = setTimeout(async () => {
       const { data, error: errorRpc } = await supabase.rpc('buscar_clientes', {
         p_texto: texto
-      })
+      }).abortSignal(control.signal)
 
       // Ignora respuestas de búsquedas anteriores
-      if (idSolicitud !== solicitudBusqueda.current) return
+      if (control.signal.aborted || idSolicitud !== solicitudBusqueda.current) return
 
       if (errorRpc) {
         console.error('Error buscando clientes:', errorRpc)
@@ -349,9 +350,9 @@ useEffect(() => {
       }
 
       setBuscando(false)
-    }, 300)
+    }, 90)
 
-    return () => clearTimeout(temporizador)
+    return () => { clearTimeout(temporizador); control.abort() }
   }, [busqueda])
 
   // El mensaje de éxito desaparece solo

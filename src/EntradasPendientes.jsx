@@ -39,7 +39,7 @@ export function EntradaSinFicha({ turno }) {
   </div>
 }
 
-export function TareasInicio({ puedeEditarPendiente, avisos, recibos, clientes, alCompletar, SelectorFecha, SelectorOpcion }) {
+export function TareasInicio({ puedeEditarPendiente, avisos, recibos, alCompletar, SelectorFecha, SelectorOpcion }) {
   const [filas, listar] = useState(null)
   const [mensaje, avisar] = useState('')
   const [version, recargar] = useState(0)
@@ -88,6 +88,17 @@ export function TareasInicio({ puedeEditarPendiente, avisos, recibos, clientes, 
     } catch (error) { setErrorNombre(error.message || 'No se pudo guardar el nombre.') }
     finally { guardar(false) }
   }
+  const [opciones, setOpciones] = useState([])
+  async function abrirFicha(f) {
+    guardar(true)
+    try {
+      const { data, error } = await supabase.rpc('opciones_ficha_recepcion')
+      if (error) throw error
+      setOpciones(data || [])
+      editar({id:f.asistencia_id,nombre:f.nombre,telefono:'',tipo:'Mensual',fechaInicio:'',vencimiento:'',existente:''})
+    } catch (error) { avisar(error.message || 'No se pudo consultar el directorio de recepción.') }
+    finally { guardar(false) }
+  }
   async function completar(evento) {
     evento.preventDefault()
     if (guardando) return
@@ -97,7 +108,8 @@ export function TareasInicio({ puedeEditarPendiente, avisos, recibos, clientes, 
         p_entrada: edicion.id, p_existente: edicion.existente || null, p_datos: edicion
       })
       if (error) throw error
-      alCompletar(data)
+      const { _directorio_propio, ...cliente } = data
+      if (_directorio_propio) alCompletar(cliente)
       editar(null)
       recargar(n => n + 1)
     } catch (error) { avisar(error.message || 'No se pudo guardar la ficha.') }
@@ -124,7 +136,7 @@ export function TareasInicio({ puedeEditarPendiente, avisos, recibos, clientes, 
       <div className="entrada-acciones">
         {puedeEditarPendiente && <button type="button" className="cancel-button" disabled={guardando}
           onClick={() => { setErrorNombre(''); pedirBaja(false); editar({id:f.asistencia_id,soloNombre:true,nombre:f.nombre,anterior:f.nombre}) }}>Editar</button>}
-      <button className="primary-button" disabled={guardando} onClick={() => editar({id:f.asistencia_id,nombre:f.nombre,telefono:'',tipo:'Mensual',fechaInicio:'',vencimiento:'',existente:''})}>Completar ficha</button>
+      <button className="primary-button" disabled={guardando} onClick={() => abrirFicha(f)}>Completar ficha</button>
       </div>
       {edicion?.id === f.asistencia_id && edicion.soloNombre && <form className="form-grid entrada-formulario" onSubmit={confirmarBaja ? e => e.preventDefault() : guardarNombre}>
         <label>Nombre y apellido<input autoFocus required maxLength={120} value={edicion.nombre}
@@ -139,7 +151,7 @@ export function TareasInicio({ puedeEditarPendiente, avisos, recibos, clientes, 
       </form>}
       {edicion?.id === f.asistencia_id && !edicion.soloNombre && <form onSubmit={completar} className="form-grid entrada-formulario">
         <label>Ficha del directorio<SelectorOpcion value={edicion.existente} onChange={v => cambiar('existente', v)}
-          options={[{value:'',label:'Crear ficha con la membresía actual'}, ...clientes.map(c => ({value:String(c.id),label:[c.nombre,c.telefono].filter(Boolean).join(' · ')}))]} /></label>
+          options={[{value:'',label:'Crear ficha con la membresía actual'}, ...opciones.map(c => ({value:String(c.id),label:[c.nombre,c.telefono].filter(Boolean).join(' · ')}))]} /></label>
         {!edicion.existente && <>
           <label>Nombre y apellido<input required value={edicion.nombre} onChange={e => cambiar('nombre',e.target.value)} /></label>
           <label>Teléfono<input required inputMode="tel" pattern="[0-9]{8}" maxLength={8} value={edicion.telefono} onChange={e => cambiar('telefono',e.target.value)} /></label>
