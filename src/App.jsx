@@ -792,6 +792,9 @@ const [cobrarInscripcion, setCobrarInscripcion] = useState(false)
   const [promocionEditando, setPromocionEditando] = useState(null)
   const [filtroMembresias, setFiltroMembresias] = useState('Todas')
   const [membresiaExpandida, setMembresiaExpandida] = useState(null)
+  const [registroHistorialEditando, setRegistroHistorialEditando] = useState(null)
+  const [promocionHistorial, setPromocionHistorial] = useState('')
+  const [guardandoHistorial, setGuardandoHistorial] = useState(false)
   const [clienteRenovando, setClienteRenovando] = useState(null)
 
   const [configuracionAvisos, setConfiguracionAvisos] = useState([
@@ -1170,6 +1173,35 @@ useEffect(() => {
     window.addEventListener('focus', actualizarRecepcion)
     return () => { vigente = false; clearInterval(timer); window.removeEventListener('focus', actualizarRecepcion) }
   }, [datosCargados, user.id, recepcionRevision])
+
+  async function guardarPromocionHistorial(evento) {
+    evento.preventDefault()
+    if (!registroHistorialEditando || !promocionHistorial || guardandoHistorial) return
+    setGuardandoHistorial(true)
+    setErrorRecibo('')
+    try {
+      const { data, error } = await supabase.rpc('editar_promocion_historial', {
+        p_cliente: String(registroHistorialEditando.cliente.id),
+        p_venta: registroHistorialEditando.registro.ventaId,
+        p_promocion: promocionHistorial,
+        p_registro_anterior: registroHistorialEditando.registro
+      })
+      if (error) throw error
+      const clienteActualizado = data.cliente
+      const registroActualizado = data.registro
+      setClientes(actuales => actuales.map(cliente => String(cliente.id) === String(clienteActualizado.id)
+        ? { ...cliente, ...clienteActualizado } : cliente))
+      setRegistroHistorialEditando(null)
+      setPromocionHistorial('')
+      setRecepcionRevision(n => n + 1)
+      setAviso({ tipo: 'renovacionExitosa', cliente: clienteActualizado, registro: registroActualizado,
+        esConsultaRecibo: true, reciboPendiente: true, esNuevoCliente: false })
+    } catch (error) {
+      setErrorRecibo(error.code === 'PGRST202'
+        ? 'Ejecuta en Supabase la actualización para corregir promociones del historial.'
+        : error.message || 'No se pudo actualizar el historial.')
+    } finally { setGuardandoHistorial(false) }
+  }
 
   async function guardarVigenciaRecibo(evento) {
     evento.preventDefault()
@@ -3053,12 +3085,38 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                                                   </button>
                                                 )}
                                               </td>
-                                              <td><strong>Q{Number(registro.precio || 0).toFixed(2)}</strong></td>
+                                              <td>
+                                                <strong>Q{Number(registro.precio || 0).toFixed(2)}</strong>
+                                                {indice === 0 && registro.ventaId && ['Mensual', tipoPaqueteNavidad].includes(registro.tipo) &&
+                                                  ['Renovación en recepción', 'Pago anticipado', 'Paquete pagado', 'Renovación normal'].includes(registro.modalidad) &&
+                                                  <button type="button" className="cancel-button" disabled={guardandoHistorial}
+                                                    onClick={() => {
+                                                      setErrorRecibo('')
+                                                      setRegistroHistorialEditando({ cliente, registro })
+                                                      setPromocionHistorial(registro.tipo === tipoPaqueteNavidad ? registro.promocion || '' : '')
+                                                    }}>Editar promoción</button>}
+                                              </td>
                                             </tr>
                                           ))}
                                         </tbody>
                                       </table>
                                     </div>
+                                    {registroHistorialEditando?.cliente?.id === cliente.id && <form className="form-grid" onSubmit={guardarPromocionHistorial}>
+                                      <label>Promoción del paquete navideño
+                                        <SelectorOpcion value={promocionHistorial || 'Selecciona una promoción'}
+                                          options={['Selecciona una promoción', ...promociones.filter(promo => promo.aplicaA === tipoPaqueteNavidad).map(promo => promo.nombre)]}
+                                          onChange={valor => setPromocionHistorial(valor === 'Selecciona una promoción' ? '' : valor)} />
+                                      </label>
+                                      <p>Se actualizará el historial y el recibo a Q480 por tres meses. La vigencia se contará desde {formatearFecha(registroHistorialEditando.registro.fechaInicio)}.</p>
+                                      {errorRecibo && <p role="alert">{errorRecibo}</p>}
+                                      <div className="form-buttons">
+                                        <button type="button" className="cancel-button" disabled={guardandoHistorial}
+                                          onClick={() => { setRegistroHistorialEditando(null); setPromocionHistorial(''); setErrorRecibo('') }}>Cancelar</button>
+                                        <button type="submit" className="primary-button" disabled={guardandoHistorial || !promocionHistorial}>
+                                          {guardandoHistorial ? 'Guardando…' : 'Guardar promoción · Q480'}
+                                        </button>
+                                      </div>
+                                    </form>}
                                   </div>
                                 </div>
                               </td>
