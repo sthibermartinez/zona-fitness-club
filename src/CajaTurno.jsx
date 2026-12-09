@@ -1,6 +1,6 @@
 import { corregirApellidosConocidos } from './apellidosConocidos'
 import { useEffect, useRef, useState } from 'react'
-import { Package, UserRound } from 'lucide-react'
+import { Package, UserRound, X } from 'lucide-react'
 import { supabase } from './supabase'
 import './CajaTurno.css'
 
@@ -265,6 +265,7 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
   const [pendiente, setPendiente] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem(clave)) } catch { return null }
   })
+  const [cajaAbierta, setCajaAbierta] = useState(Boolean(pendiente))
   const procesandoRef = useRef(false)
   const seccion = useRef(null)
   const aplicado = useRef(null)
@@ -293,6 +294,7 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
     if (!solicitud || solicitud === aplicado.current || !visita || pendiente) return
     aplicado.current = solicitud
     setVisitantes(actuales => [...actuales, solicitud])
+    setCajaAbierta(true)
     seccion.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [solicitud, visita, pendiente])
 
@@ -385,10 +387,19 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
     </select>
   </label>
 
-  return <section ref={seccion} className={`caja-turno ${administrador ? 'content-card caja-admin' : 'pi-tarjeta pi-seccion'}`}>
+  return <>
+    {!administrador && !cajaAbierta && !pendiente && <button type="button" className="pi-boton pi-boton-primario pi-boton-grande caja-abrir-ventana"
+      onClick={() => setCajaAbierta(true)}>Abrir caja del turno</button>}
+    {(administrador || cajaAbierta || pendiente) && <div className={administrador ? undefined : 'pi-modal-fondo caja-ventana-fondo'}
+      onClick={() => { if (!administrador && !pendiente) setCajaAbierta(false) }}>
+    <section ref={seccion} className={`caja-turno ${administrador ? 'content-card caja-admin' : 'pi-tarjeta caja-ventana-dialog'}`}
+      role={administrador ? undefined : 'dialog'} aria-modal={administrador ? undefined : 'true'} aria-labelledby="caja-turno-titulo"
+      onClick={evento => { if (!administrador) evento.stopPropagation() }}>
     <div className="caja-titulo">
-      <h2 className={administrador ? undefined : 'pi-etiqueta'}>Caja del turno</h2>
+      <h2 className={administrador ? undefined : 'pi-etiqueta'} id="caja-turno-titulo">Caja del turno</h2>
       {administrador && <button type="button" className="cancel-button" onClick={() => setCarga(valor => valor + 1)}>Actualizar catálogo y turnos</button>}
+      {!administrador && <button type="button" className="pi-boton pi-boton-secundario caja-cerrar-ventana" aria-label="Cerrar caja del turno"
+        disabled={Boolean(pendiente)} onClick={() => setCajaAbierta(false)}><X size={20} aria-hidden="true" /></button>}
     </div>
     {errorCarga && <p role="alert">{errorCarga} <button type="button" onClick={() => setCarga(valor => valor + 1)}>Reintentar carga</button></p>}
     {!turnoActivo && !pendiente && <p className={administrador ? undefined : 'pi-texto'}>
@@ -480,5 +491,7 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
       </div>
     </form>
     <HistorialCaja revision={revision} soloUltima={!administrador} turnoFiltro={turnoSeleccionado ? turnoElegido : ''} turnos={opcionesTurno} />
-  </section>
+    </section>
+    </div>}
+  </>
 }

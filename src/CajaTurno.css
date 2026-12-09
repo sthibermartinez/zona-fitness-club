@@ -62,9 +62,18 @@
 .caja-modal-productos .caja-resultados { max-height: 45vh; overflow-y: auto; margin: .75rem 0 1rem; }
 .caja-modal-productos .caja-resultados button { min-height: 3rem; padding: .7rem; border: 1px solid var(--pi-borde, #444); border-radius: .65rem; background: var(--pi-interior, #151515); color: var(--pi-texto, #fff); cursor: pointer; }
 .caja-modal-productos > button:last-child { margin-top: .5rem; }
+.caja-abrir-ventana { margin-top: 1rem; }
+.caja-ventana-fondo { z-index: 1000; align-items: flex-start; overflow-y: auto; }
+.caja-ventana-dialog { position: relative; width: min(100%, 960px); max-height: calc(100dvh - 40px); overflow-y: auto; margin: auto; padding: clamp(18px, 3vw, 32px); color: var(--pi-texto); }
+.caja-ventana-dialog .caja-titulo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.caja-ventana-dialog .caja-titulo h2 { margin: 0; }
+.caja-cerrar-ventana { display: grid; place-items: center; min-width: 44px; min-height: 44px; margin-inline-start: auto; }
+.caja-ventana-dialog .caja-modal-fondo { z-index: 1200; }
 @media (max-width: 560px) {
   .caja-modal-fondo { padding: 12px; }
   .caja-modal-productos { max-height: 90dvh; padding: 20px; }
+  .caja-ventana-fondo { padding: 10px; }
+  .caja-ventana-dialog { max-height: calc(100dvh - 20px); padding: 16px; }
 }
 .pi-pantalla .caja-recibo strong { margin-inline: .35rem .6rem; }
 .pi-pantalla .caja-recibo span { color: var(--pi-suave); }
