@@ -249,10 +249,11 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
   const [turnos, setTurnos] = useState([])
   const [turnoElegido, setTurnoElegido] = useState('')
   const [busqueda, setBusqueda] = useState('')
+  const [selectorProductosAbierto, setSelectorProductosAbierto] = useState(false)
   const [mostrarPersonalizado, setMostrarPersonalizado] = useState(false)
   const [cantidades, setCantidades] = useState({})
   const [visitantes, setVisitantes] = useState([])
-  const [metodo, setMetodo] = useState('Efectivo')
+  const [metodo, setMetodo] = useState('')
   const [revision, setRevision] = useState(0)
   const [carga, setCarga] = useState(0)
   const [personalizado, setPersonalizado] = useState({ nombre: '', precio: '' })
@@ -320,8 +321,8 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
     if (procesandoRef.current) return
     setError('')
     setMensaje('')
-    if (!pendiente && (!turnoActivo || !lineas.length || visitantes.some(p => !p.id && !nombreVisitanteValido.test(partes(p.nombre))))) {
-      setError('Selecciona un turno abierto y revisa la cuenta. Cada visita nueva requiere nombre y dos apellidos.')
+    if (!pendiente && (!turnoActivo || !lineas.length || !metodo || visitantes.some(p => !p.id && !nombreVisitanteValido.test(partes(p.nombre))))) {
+      setError('Selecciona un método de pago y revisa la cuenta. Cada visita nueva requiere nombre y dos apellidos.')
       return
     }
     if (!pendiente && Boolean(personalizado.nombre.trim()) !== Boolean(precioPersonalizado > 0)) {
@@ -356,6 +357,7 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
       setPendiente(null)
       setCantidades({})
       setBusqueda('')
+      setMetodo('')
       setMostrarPersonalizado(false)
       setVisitantes([])
       setPersonalizado({ nombre: '', precio: '' })
@@ -371,13 +373,14 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
     }
   }
 
-  const campoMetodoPago = administrador ? (
-    <div className="caja-metodo-campo caja-selector">
+  const campoMetodoPago = SelectorOpcion ? (
+    <div className={`caja-metodo-campo caja-selector ${administrador ? '' : 'pi-recepcion-selector'}`}>
       <span>Método de pago</span>
-      <SelectorOpcion value={metodo} options={metodosDePago} onChange={setMetodo} />
+      <SelectorOpcion value={metodo} options={[{ value: '', label: 'Seleccionar método de pago' }, ...metodosDePago]} onChange={setMetodo} />
     </div>
   ) : <label><span className="pi-dato-etiqueta">Método de pago</span>
     <select value={metodo} onChange={e => setMetodo(e.target.value)}>
+      <option value="">Seleccionar método de pago</option>
       {metodosDePago.map(opcion => <option key={opcion}>{opcion}</option>)}
     </select>
   </label>
@@ -404,19 +407,30 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
         </div>}
         {administrador && campoMetodoPago}
         <div className="caja-productos">
-          <label><span className={administrador ? undefined : 'pi-dato-etiqueta'}>Buscar producto</span>
-            <input className={administrador ? undefined : 'pi-buscador'} type="search" value={busqueda} placeholder="Buscar por nombre del producto"
-              onChange={e => setBusqueda(e.target.value)} />
-          </label>
-          {palabras.length > 0 && coincidencias.length === 0 && <small>No se encontraron productos.</small>}
-          {coincidencias.length > 0 && <ul className="caja-resultados" aria-label="Productos encontrados">
-            {coincidencias.map(producto => <li key={producto.id}>
-              <button type="button" className={administrador ? undefined : "pi-cliente"} onClick={() => {
-                setCantidades(actual => ({ ...actual, [producto.id]: Math.min(999, Number(actual[producto.id] || 0) + 1) }))
-                setBusqueda('')
-              }}>{producto.nombre} <span>{dinero(producto.precio)}</span></button>
-            </li>)}
-          </ul>}
+          <button type="button" className={administrador ? 'cancel-button caja-buscar-producto' : 'pi-boton pi-boton-secundario caja-buscar-producto'}
+            onClick={() => { setBusqueda(''); setSelectorProductosAbierto(true) }}>Buscar producto</button>
+          {selectorProductosAbierto && <div className="pi-modal-fondo caja-modal-fondo" onClick={() => setSelectorProductosAbierto(false)}>
+            <div className="pi-modal caja-modal-productos" role="dialog" aria-modal="true" aria-labelledby="caja-modal-productos-titulo"
+              onClick={evento => evento.stopPropagation()}>
+              <h3 id="caja-modal-productos-titulo">Buscar producto</h3>
+              <label className="caja-modal-busqueda">Escribe el nombre del producto
+                <input className={administrador ? undefined : 'pi-buscador'} type="search" autoFocus value={busqueda}
+                  placeholder="Ej. botella de agua" onChange={e => setBusqueda(e.target.value)} />
+              </label>
+              {palabras.length > 0 && coincidencias.length === 0 && <p>No se encontraron productos.</p>}
+              {coincidencias.length > 0 && <ul className="caja-resultados" aria-label="Productos encontrados">
+                {coincidencias.map(producto => <li key={producto.id}>
+                  <button type="button" className={administrador ? undefined : 'pi-cliente'} onClick={() => {
+                    setCantidades(actual => ({ ...actual, [producto.id]: Math.min(999, Number(actual[producto.id] || 0) + 1) }))
+                    setBusqueda('')
+                    setSelectorProductosAbierto(false)
+                  }}>{producto.nombre} <span>{dinero(producto.precio)}</span></button>
+                </li>)}
+              </ul>}
+              <button type="button" className={administrador ? 'cancel-button' : 'pi-boton pi-boton-secundario'}
+                onClick={() => { setBusqueda(''); setSelectorProductosAbierto(false) }}>Cerrar</button>
+            </div>
+          </div>}
           {seleccionados.map(producto => <div className={`caja-linea ${administrador ? '' : 'pi-verificacion'}`} key={producto.id}>
             <span className="caja-item"><Package size={18} aria-hidden="true" /><span><strong>{producto.nombre}</strong><small>{dinero(producto.precio)} c/u</small></span></span>
             <label>Cantidad
@@ -460,7 +474,7 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
       <div className={`caja-total ${administrador ? '' : 'pi-verificacion'}`}>
         <div><span>Total de la cuenta</span><strong>{dinero(pendiente ? pendiente.p_lineas.reduce((suma, linea) => suma + linea.cantidad * Math.round(linea.precio_unitario * 100), 0) / 100 : total)}</strong></div>
         <button type="submit" className={administrador ? 'primary-button' : 'pi-boton pi-boton-primario pi-boton-grande'}
-        disabled={procesando || (!pendiente && (!turnoActivo || !total || Boolean(errorCarga)))}>
+        disabled={procesando || (!pendiente && (!turnoActivo || !total || !metodo || Boolean(errorCarga)))}>
         {procesando ? 'Guardando…' : pendiente ? 'Reintentar cobro' : 'Registrar cobro'}
         </button>
       </div>

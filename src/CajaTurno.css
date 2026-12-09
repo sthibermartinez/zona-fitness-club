@@ -53,6 +53,19 @@
 .pi-pantalla .caja-total .pi-boton-grande { margin: 0; width: 100%; }
 .pi-pantalla .caja-historial { border-top: 0; padding: 0; }
 .pi-pantalla .caja-recibo { cursor: pointer; }
+.caja-buscar-producto { width: fit-content; min-width: min(100%, 13rem); }
+.caja-modal-fondo { --pi-tarjeta: #222; --pi-borde: #383838; --pi-texto: #fff; --pi-interior: #151515; --pi-campo-borde: #555; --pi-suave: #aaa; --pi-velo: rgba(0,0,0,.78); }
+.caja-modal-productos { width: min(100%, 560px); max-height: min(82vh, 760px); overflow-y: auto; text-align: start; color: var(--pi-texto, #fff); }
+.caja-modal-productos h3 { margin: 0 0 1rem; }
+.caja-modal-busqueda { display: grid; gap: .45rem; margin-bottom: .85rem; }
+.caja-modal-busqueda input { width: 100%; min-height: 3rem; padding: .7rem; border: 1px solid var(--pi-campo-borde, #555); border-radius: .7rem; background: var(--pi-interior, #151515); color: var(--pi-texto, #fff); font: inherit; }
+.caja-modal-productos .caja-resultados { max-height: 45vh; overflow-y: auto; margin: .75rem 0 1rem; }
+.caja-modal-productos .caja-resultados button { min-height: 3rem; padding: .7rem; border: 1px solid var(--pi-borde, #444); border-radius: .65rem; background: var(--pi-interior, #151515); color: var(--pi-texto, #fff); cursor: pointer; }
+.caja-modal-productos > button:last-child { margin-top: .5rem; }
+@media (max-width: 560px) {
+  .caja-modal-fondo { padding: 12px; }
+  .caja-modal-productos { max-height: 90dvh; padding: 20px; }
+}
 .pi-pantalla .caja-recibo strong { margin-inline: .35rem .6rem; }
 .pi-pantalla .caja-recibo span { color: var(--pi-suave); }
 

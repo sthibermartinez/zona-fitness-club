@@ -375,7 +375,9 @@ useEffect(() => {
 
     if (errorRpc) {
       console.error('Error registrando la asistencia:', errorRpc)
-      setErrorAsistencia(errorRpc.message || 'No se pudo registrar la asistencia.')
+      setErrorAsistencia(errorRpc.message?.includes('Ya tiene registrada una asistencia hoy')
+        ? 'Este cliente ya tiene asistencia registrada hoy.'
+        : errorRpc.message || 'No se pudo registrar la asistencia.')
     } else {
       setMensajeExito(`Asistencia registrada: ${data?.cliente || seleccionado.nombre}`)
       setSeleccionado(null)
@@ -751,7 +753,7 @@ useEffect(() => {
           </section>
         )}
         <CajaTurno operador={perfil.id} turnoId={!error && turno?.estado === 'abierto' ? turno.turno_id : null}
-          solicitud={solicitudVisita} alCobrar={consultarTurno} />
+          solicitud={solicitudVisita} alCobrar={consultarTurno} SelectorOpcion={SelectorOpcion} />
         </div>
         {mostrarMediciones && <div hidden={mostrarInstrucciones}>
           <div className={modoOscuro ? 'pi-mediciones dark-mode' : 'pi-mediciones'}>
