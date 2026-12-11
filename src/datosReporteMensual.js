@@ -20,7 +20,7 @@ export async function cargarReporteMensual(mes, anterior) {
   const siguiente = new Date(Date.UTC(anio, numero, 1)).toISOString().slice(0, 10)
   const [ventas, asistencias] = await Promise.all([
     leerPaginas(() => supabase.from('ventas')
-      .select('id,cobrada_en,total,metodo_pago,ventas_detalle(nombre,cantidad,subtotal)')
+      .select('id,cobrada_en,total,metodo_pago,anulada_en,ventas_detalle(nombre,cantidad,subtotal)')
       .gte('cobrada_en', `${anterior}-01T00:00:00-06:00`).lt('cobrada_en', `${siguiente}T00:00:00-06:00`)),
     leerPaginas(() => supabase.from('asistencias')
       .select('id,fecha,turnos(numero)').gte('fecha', `${mes}-01`).lt('fecha', siguiente))
@@ -30,6 +30,19 @@ export async function cargarReporteMensual(mes, anterior) {
     ventas: ventas.map(venta => ({ ...venta, fecha: fechaGuatemala.format(new Date(venta.cobrada_en)) })),
     asistencias
   }
+}
+
+export async function cargarVentasCajaDelMes(mes) {
+  const [anio, numero] = mes.split('-').map(Number)
+  const siguiente = new Date(Date.UTC(anio, numero, 1)).toISOString().slice(0, 10)
+  const ventas = await leerPaginas(() => supabase.from('ventas')
+    .select('id,cobrada_en,total,anulada_en,ventas_detalle(nombre,subtotal)')
+    .gte('cobrada_en', `${mes}-01T00:00:00-06:00`)
+    .lt('cobrada_en', `${siguiente}T00:00:00-06:00`))
+  return ventas.map(venta => ({
+    ...venta,
+    fecha: fechaGuatemala.format(new Date(venta.cobrada_en))
+  }))
 }
 
 export function resumirAsistencia(asistencias) {

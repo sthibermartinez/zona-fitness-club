@@ -365,7 +365,7 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
       setPersonalizado({ nombre: '', precio: '' })
       setMensaje(`Cobro guardado · ${dinero(data.total)}`)
       setRevision(valor => valor + 1)
-      avisarVentaRegistrada()
+      avisarVentaRegistrada(true)
       alCobrar?.()
     } catch {
       setError('Se perdió la conexión. Usa Reintentar cobro para conservar la misma referencia.')

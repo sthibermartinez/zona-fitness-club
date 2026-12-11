@@ -376,7 +376,7 @@ useEffect(() => {
     if (errorRpc) {
       console.error('Error registrando la asistencia:', errorRpc)
       setErrorAsistencia(errorRpc.message?.includes('Ya tiene registrada una asistencia hoy')
-        ? 'Este cliente ya tiene asistencia registrada hoy.'
+        ? 'Este cliente ya registró su asistencia hoy en otro turno. Para permitirle ingresar nuevamente, debe pagar una visita de Q15.'
         : errorRpc.message || 'No se pudo registrar la asistencia.')
     } else {
       setMensajeExito(`Asistencia registrada: ${data?.cliente || seleccionado.nombre}`)
@@ -398,6 +398,7 @@ useEffect(() => {
   const estadoSeleccionado = seleccionado ? obtenerEstadoCliente(seleccionado) : null
   const renovacionProgramada = seleccionado?.renovacion_programada
   const pagoAnticipado = estadoSeleccionado === 'vigente' && seleccionado.vencimiento > fechaLocal()
+  const asistenciaDuplicada = errorAsistencia?.includes('ya registró su asistencia hoy')
 
   if (turnoTerminado) {
     return <PantallaAcceso titulo="Turno terminado"
@@ -684,9 +685,25 @@ useEffect(() => {
                   </div>
                 </div>
 
-                {errorAsistencia && <p className="pi-error">{errorAsistencia}</p>}
+                {errorAsistencia && (asistenciaDuplicada
+                  ? <div className="pi-alerta pi-asistencia-duplicada" role="alert">
+                    <strong>Asistencia de hoy ya registrada</strong>
+                    <span>{errorAsistencia}</span>
+                    <PagarVisitaCliente
+                      key={`${turno.turno_id}:${seleccionado.id}:segunda-visita`}
+                      cliente={seleccionado} operador={perfil.id} turno={turno.turno_id} esSegundaVisita
+                      onCobro={() => {
+                        setMensajeExito(`Visita de Q15 pagada para ${seleccionado.nombre}. Puede ingresar nuevamente.`)
+                        setSeleccionado(null)
+                        setBusqueda('')
+                        setResultados([])
+                        consultarTurno()
+                        avisarVentaRegistrada(true)
+                      }} />
+                  </div>
+                  : <p className="pi-error">{errorAsistencia}</p>)}
 
-                {estadoSeleccionado === 'vigente' ? (
+                {estadoSeleccionado === 'vigente' && !asistenciaDuplicada ? (
                   <button
                     type="button"
                     className="pi-boton pi-boton-primario pi-boton-grande"

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { supabase } from './supabase'
 
-export default function PagarVisitaCliente({ cliente, operador, turno, onCobro }) {
+export default function PagarVisitaCliente({ cliente, operador, turno, onCobro, esSegundaVisita = false }) {
   const clave = `zfc-visita-cliente:${operador}:${turno}:${cliente.id}`
   const [operacion, setOperacion] = useState(() => sessionStorage.getItem(clave))
   const [confirmando, setConfirmando] = useState(Boolean(operacion))
@@ -43,7 +43,7 @@ export default function PagarVisitaCliente({ cliente, operador, turno, onCobro }
 
   return <div className="pi-verificacion pi-recepcion">
     {confirmando ? <>
-      <p>Confirma que recibiste Q15.00 en efectivo de <strong>{cliente.nombre}</strong>.</p>
+        <p>Confirma que recibiste Q15.00 en efectivo de <strong>{cliente.nombre}</strong>{esSegundaVisita ? ' por una entrada adicional.' : '.'}</p>
       <div className="caja-acciones-visita">
         <button type="button" className="pi-boton pi-boton-primario" disabled={cobrando} onClick={cobrar}>
           {cobrando ? 'Registrando…' : operacion ? 'Reintentar confirmación' : 'Confirmar pago y asistencia'}

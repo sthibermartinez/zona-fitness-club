@@ -488,6 +488,9 @@
   line-height: 1.5;
 }
 
+.pi-asistencia-duplicada { display: grid; gap: 10px; }
+.pi-asistencia-duplicada .pi-verificacion { margin: 0; padding: 0; border: 0; background: transparent; }
+
 .pi-exito {
   margin: 0 0 14px;
   padding: 14px 18px;

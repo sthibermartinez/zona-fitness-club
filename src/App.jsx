@@ -6,7 +6,7 @@ import FamiliasClientes from './FamiliasClientes'
 import { tipoPaqueteNavidad, precioNavidad, promocionDisponible, registrarPaquete } from './promocionNavidad'
 import Mediciones from './Mediciones'
 import CorteCaja from './CorteCaja'
-import { cargarReporteMensual, resumirAsistencia } from './datosReporteMensual'
+import { cargarReporteMensual, cargarVentasCajaDelMes, resumirAsistencia } from './datosReporteMensual'
 import { calcularCicloMensual, diaDelMes, sumarMesesCalendario } from './vigenciaMembresia'
 import { Fragment, useState, useEffect, useRef } from 'react'
 import {
@@ -80,6 +80,16 @@ function formatearFecha(fecha) {
   if (!fecha) return ''
   const [anio, mes, dia] = fecha.split('-')
   return `${dia}/${mes}/${anio}`
+}
+
+function esConceptoMembresia(concepto) {
+  return /^(mensual|quincenal|membres[ií]a|renovaci[oó]n|reactivaci[oó]n|inscripci[oó]n|paquete navideño)/i.test(String(concepto || '').trim())
+}
+
+function sumaMembresiasEnVentaCaja(venta) {
+  return (venta.ventas_detalle || [])
+    .filter(linea => esConceptoMembresia(linea.nombre))
+    .reduce((total, linea) => total + Number(linea.subtotal || 0), 0)
 }
 
 function sumarDias(fecha, cantidad) {
@@ -742,6 +752,7 @@ useEffect(() => {
     }
   }, [user.id])
   const [registrosVentas, setRegistrosVentas] = useState([])
+  const [ventasCajaMesActual, setVentasCajaMesActual] = useState([])
   const [productosVenta, setProductosVenta] = useState(PRODUCTOS_BASE_VENTAS)
   const [fechaVenta, setFechaVenta] = useState(obtenerFecha())
   const [formularioVentas, setFormularioVentas] = useState({ visitas: '0', agua: '0', proteina: '0', creatina: '0', productos: {} })
@@ -971,7 +982,10 @@ useEffect(() => {
   }, [fechaVenta, registrosVentas])
 
   const productosActivosVenta = productosVenta.filter(producto => producto.activo !== false)
-  const ingresosVentasDia = productosActivosVenta.reduce((total, producto) => {
+  const registroVentaSeleccionado = registrosVentas.find(item => item.fecha === fechaVenta)
+  const ingresosVentasDia = registroVentaSeleccionado
+    ? calcularIngresosRegistroVenta({ ...registroVentaSeleccionado, ...formularioVentas })
+    : productosActivosVenta.reduce((total, producto) => {
     const cantidad = producto.tipo === 'base'
       ? Number(formularioVentas[producto.clave] || 0)
       : Number(formularioVentas.productos?.[producto.id] || 0)
@@ -1061,18 +1075,32 @@ useEffect(() => {
     const historial = obtenerHistorial(cliente)
     const ingresosCliente = historial
       .filter(membresia =>
+        !membresia.ventaId &&
         (membresia.fechaPago || membresia.fechaInicio)?.slice(0, 7) === obtenerFecha().slice(0, 7)
       )
       .reduce((suma, membresia) => suma + Number(membresia.precio || 0), 0)
     return total + ingresosCliente
   }, 0)
 
-  // Ventas diarias del mes actual (se suman aparte de las membresías, sin duplicar)
-  const ingresosVentasDiariasMes = registrosVentas
+  // Las ventas cobradas en caja son la fuente principal. Las hojas antiguas
+  // solo se suman en días sin cobros válidos de caja para evitar duplicarlas.
+  const ventasCajaValidasMesActual = ventasCajaMesActual.filter(venta =>
+    !venta.anulada_en && venta.fecha.startsWith(obtenerFecha().slice(0, 7))
+  )
+  const ingresosMembresiasCajaMesActual = ventasCajaValidasMesActual.reduce(
+    (total, venta) => total + sumaMembresiasEnVentaCaja(venta), 0
+  )
+  const diasConCajaMesActual = new Set(ventasCajaValidasMesActual.map(venta => venta.fecha))
+  const ventasCajaAntiguasMesActual = registrosVentas.filter(registro =>
+    registro.fecha?.startsWith(obtenerFecha().slice(0, 7)) && !diasConCajaMesActual.has(registro.fecha)
+  )
+  const ingresosVentasDiariasMes = ventasCajaValidasMesActual.reduce(
+    (total, venta) => total + Number(venta.total || 0) - sumaMembresiasEnVentaCaja(venta), 0
+  ) + ventasCajaAntiguasMesActual
     .filter(registro => (registro.fecha || '').slice(0, 7) === obtenerFecha().slice(0, 7))
     .reduce((total, registro) => total + calcularIngresosRegistroVenta(registro), 0)
 
-  const ingresosMesTotal = ingresosMes + ingresosVentasDiariasMes
+  const ingresosMesTotal = ingresosMes + ingresosMembresiasCajaMesActual + ingresosVentasDiariasMes
 
   const fechaPagoRenovacion = formularioRenovacion.fechaPago || obtenerFecha()
   const inicioRenovacionAnterior = clienteRenovando
@@ -1293,10 +1321,38 @@ useEffect(() => {
   return () => { vigente = false }
 }, [mesGenerado, fechaMesAnterior, revisionResumen])
 
+useEffect(() => {
+  let vigente = true
+  async function actualizarVentasCaja() {
+    try {
+      const ventas = await cargarVentasCajaDelMes(obtenerFecha().slice(0, 7))
+      if (vigente) setVentasCajaMesActual(ventas)
+    } catch (error) {
+      console.error('No se pudieron actualizar las ventas de caja del mes:', error)
+    }
+  }
+  actualizarVentasCaja()
+  const timer = setInterval(actualizarVentasCaja, 30000)
+  function alRecibirVenta() { actualizarVentasCaja() }
+  function alCambiarPestana(evento) {
+    if (evento.key === 'zona-fitness:venta-registrada' && evento.newValue) actualizarVentasCaja()
+  }
+  window.addEventListener('focus', actualizarVentasCaja)
+  window.addEventListener('zona-fitness:venta-registrada', alRecibirVenta)
+  window.addEventListener('storage', alCambiarPestana)
+  return () => {
+    vigente = false
+    clearInterval(timer)
+    window.removeEventListener('focus', actualizarVentasCaja)
+    window.removeEventListener('zona-fitness:venta-registrada', alRecibirVenta)
+    window.removeEventListener('storage', alCambiarPestana)
+  }
+}, [user.id])
+
 const resultadoCaja = resumenCaja?.mes === mesGenerado && resumenCaja.revision === revisionResumen ? resumenCaja : null
 const ventasCaja = resultadoCaja?.ventas || []
 const cajaDelMes = ventasCaja.filter(venta => !venta.anulada_en && venta.fecha.startsWith(mesGenerado))
-const diasConCaja = new Set(ventasCaja.map(venta => venta.fecha))
+const diasConCaja = new Set(ventasCaja.filter(venta => !venta.anulada_en).map(venta => venta.fecha))
 // Las hojas antiguas y los cobros de caja pueden contener la misma venta.
 const ingresosCaja = [
   ...ventasCaja.filter(venta => !venta.anulada_en).map(venta => ({ fecha: venta.fecha, total: Number(venta.total) })),
@@ -1305,6 +1361,9 @@ const ingresosCaja = [
 ]
 const registrosVentasDelMes = ingresosCaja.filter(registro => registro.fecha?.startsWith(mesGenerado))
 const registrosVentasMesAnterior = ingresosCaja.filter(registro => registro.fecha?.startsWith(fechaMesAnterior))
+const membresiasCajaDelMes = cajaDelMes.reduce((total, venta) => total + sumaMembresiasEnVentaCaja(venta), 0)
+const cajaDelMesAnterior = ventasCaja.filter(venta => !venta.anulada_en && venta.fecha.startsWith(fechaMesAnterior))
+const membresiasCajaMesAnterior = cajaDelMesAnterior.reduce((total, venta) => total + sumaMembresiasEnVentaCaja(venta), 0)
 const asistenciaMes = resultadoCaja?.asistencias || []
 const asistenciaResumen = resumirAsistencia(asistenciaMes)
 const diasAsistenciaMaxima = asistenciaResumen.dias.filter(([, cantidad]) => cantidad === asistenciaResumen.dias[0]?.[1])
@@ -1321,21 +1380,17 @@ for (const venta of cajaDelMes) {
 
 const ingresosMembresiasReporte = pagosDelMes.reduce(
   (total, pago) => total + Number(pago.precio || 0), 0
-)
+)+ membresiasCajaDelMes
 
-const ingresosVentasReporte = registrosVentasDelMes.reduce(
-  (total, registro) => total + registro.total, 0
-)
+const ingresosVentasReporte = registrosVentasDelMes.reduce((total, registro) => total + registro.total, 0) - membresiasCajaDelMes
 
 const ingresosReporte = ingresosMembresiasReporte + ingresosVentasReporte
 
 const ingresosMembresiasMesAnterior = pagosMesAnterior.reduce(
   (total, pago) => total + Number(pago.precio || 0), 0
-)
+)+ membresiasCajaMesAnterior
 
-const ingresosVentasMesAnterior = registrosVentasMesAnterior.reduce(
-  (total, registro) => total + registro.total, 0
-)
+const ingresosVentasMesAnterior = registrosVentasMesAnterior.reduce((total, registro) => total + registro.total, 0) - membresiasCajaMesAnterior
 
 const ingresosMesAnterior = ingresosMembresiasMesAnterior + ingresosVentasMesAnterior
 
@@ -1371,11 +1426,14 @@ const ventasDiarias = Array.from({ length: diasDelMes }, (_, indice) => {
 
   const ingresosMembresiasDia = pagosDia.reduce(
     (total, pago) => total + Number(pago.precio || 0), 0
-  )
+  ) + cajaDelMes.filter(venta => venta.fecha === fecha)
+    .reduce((total, venta) => total + sumaMembresiasEnVentaCaja(venta), 0)
 
-  const ingresosVentasDiaReporte = registrosVentasDelMes
+  const ingresosVentasDiaBruto = registrosVentasDelMes
     .filter(registro => registro.fecha === fecha)
     .reduce((total, registro) => total + registro.total, 0)
+  const ingresosVentasDiaReporte = ingresosVentasDiaBruto - cajaDelMes.filter(venta => venta.fecha === fecha)
+    .reduce((total, venta) => total + sumaMembresiasEnVentaCaja(venta), 0)
 
   return {
     dia: indice + 1,
@@ -2568,7 +2626,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
               <div className="stat-card">
                 <p>INGRESOS DEL MES</p>
                 <h2>Q{ingresosMesTotal.toFixed(2)}</h2>
-                <small>Membresías Q{ingresosMes.toFixed(2)} · Ventas Q{ingresosVentasDiariasMes.toFixed(2)}</small>
+                <small>Membresías Q{(ingresosMes + ingresosMembresiasCajaMesActual).toFixed(2)} · Ventas Q{ingresosVentasDiariasMes.toFixed(2)}</small>
               </div>
             </div>
 
@@ -4109,16 +4167,26 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
               </div>
 
               <div className="daily-sales-list">
-                {productosActivosVenta.map(producto => ({
+                {productosVenta.filter(producto => {
+                  if (producto.activo !== false || modoEdicionCatalogo) return true
+                  const cantidadGuardada = producto.tipo === 'base'
+                    ? registroVentaSeleccionado?.[producto.clave]
+                    : registroVentaSeleccionado?.productos?.[producto.id]
+                  return Number(cantidadGuardada || 0) > 0
+                }).map(producto => {
+                  const clavePrecio = producto.tipo === 'base' ? producto.clave : producto.id
+                  return {
                     key: producto.tipo === 'base' ? producto.clave : `producto-${producto.id}`,
                     productoId: producto.id,
                     clave: producto.clave,
                     nombre: producto.nombre,
-                    detalle: producto.detalle || 'Producto adicional',
-                    precio: Number(producto.precio || 0),
+                    detalle: producto.activo === false ? 'Fuera del catálogo' : producto.detalle || 'Producto adicional',
+                    precio: Number(registroVentaSeleccionado?.precios?.[clavePrecio] ?? producto.precio ?? 0),
                     icono: producto.icono === 'Users' ? Users : Package,
-                    tipo: producto.tipo === 'base' ? 'base' : 'producto'
-                  }))
+                    tipo: producto.tipo === 'base' ? 'base' : 'producto',
+                    activo: producto.activo !== false
+                  }
+                })
                   .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }))
                   .map(item => {
                     const Icono = item.icono
@@ -4137,7 +4205,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                           <input type="number" min="0" step="1" inputMode="numeric" value={cantidadActual} readOnly />
                         </label>
                         <strong className="daily-sales-row-total">Q{(cantidad * item.precio).toFixed(2)}</strong>
-                        {modoEdicionCatalogo && (
+                        {modoEdicionCatalogo && item.activo && (
                           <button
                             type="button"
                             className="daily-sales-edit-product"
