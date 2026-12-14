@@ -20,7 +20,7 @@ const fechaCaja = () => new Intl.DateTimeFormat('en-CA', {
   timeZone: zona, year: 'numeric', month: '2-digit', day: '2-digit'
 }).format(new Date())
 const todosLosTurnos = 'Todos los turnos del día'
-const metodosDePago = ['Efectivo', 'Transferencia', 'Depósito', 'Tarjeta']
+export const metodosDePago = ['Efectivo', 'Transferencia', 'Depósito', 'Tarjeta']
 const horaVenta = valor => new Date(valor).toLocaleTimeString('es-GT', {
   timeZone: zona, hour: '2-digit', minute: '2-digit'
 })
@@ -242,6 +242,33 @@ function HistorialCaja({ revision, soloUltima, turnoFiltro, turnos }) {
       : soloUltima ? <UltimaVenta venta={visibles[0]} />
       : <TablaVentas ventas={visibles} turnos={turnos} />}
   </div>
+}
+
+function HistorialVentasFelynx({ revision }) {
+  const [ventas,setVentas]=useState([])
+  const [error,setError]=useState('')
+  const [carga,setCarga]=useState(0)
+  useEffect(()=>{
+    let vigente=true
+    const fecha=fechaCaja()
+    supabase.rpc('felynx_ventas_caja_admin',{p_fecha:fecha}).then(({data,error})=>{
+      if(!vigente)return
+      setError(error?'No se pudieron consultar las ventas de Felynx.':'')
+      setVentas(data||[])
+    })
+    return ()=>{vigente=false}
+  },[revision,carga])
+  useEffect(()=>{const timer=window.setInterval(()=>setCarga(n=>n+1),30000);return ()=>window.clearInterval(timer)},[])
+  return <section className="caja-historial felynx-caja">
+    <div className="caja-hoja-titulo"><div><h3>Ventas Felynx</h3><p>{fechaCaja().split('-').reverse().join('/')} · Separadas de caja del gimnasio</p></div>
+      <button type="button" className="cancel-button" onClick={()=>setCarga(n=>n+1)}>Actualizar</button></div>
+    <p>Estos importes no se suman al total cobrado ni a los reportes financieros de Zona Fitness Club.</p>
+    {error&&<p role="alert">{error}</p>}
+    {ventas.length===0?<p>Aún no hay ventas Felynx hoy.</p>:<div className="table-container caja-tabla" role="region" aria-label="Ventas Felynx del día" tabIndex={0}>
+      <table><thead><tr><th>Hora</th><th>Origen / pedido</th><th>Producto</th><th>Método</th><th>Instructor</th><th>Importe Felynx</th></tr></thead><tbody>
+        {ventas.map(v=><tr key={v.id}><td>{horaVenta(v.fecha)}</td><td>{v.origen}{v.numero_pedido&&<><br/><strong>{v.numero_pedido}</strong><br/><small>{v.estado}</small></>}</td><td><ul className="caja-articulos">{(v.items||[]).map((i,n)=><li key={n}>{i.cantidad} × {i.nombre}{i.talla&&` · Talla ${i.talla}`}{i.color&&` · ${i.color}`} · {dinero(i.precio)}</li>)}</ul></td><td>{v.metodo_pago}</td><td>{v.instructor}</td><td><strong>{dinero(v.total)}</strong></td></tr>)}
+      </tbody></table></div>}
+  </section>
 }
 
 export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, administrador = false, SelectorOpcion }) {
@@ -491,6 +518,7 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
       </div>
     </form>
     <HistorialCaja revision={revision} soloUltima={!administrador} turnoFiltro={turnoSeleccionado ? turnoElegido : ''} turnos={opcionesTurno} />
+    {administrador && <HistorialVentasFelynx revision={revision} />}
     </section>
     </div>}
   </>

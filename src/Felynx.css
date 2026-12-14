@@ -1,0 +1,42 @@
+/* Apartado Accesorios fitness. Usa los colores y el selector del panel de instructores. */
+.fx-instructor { --felynx-ink:var(--pi-texto); --felynx-muted:var(--pi-suave); --felynx-line:var(--pi-borde); color:var(--pi-texto); display:grid; gap:18px; }
+.fx-instructor-heading { display:flex; justify-content:space-between; gap:18px; align-items:flex-start; }
+.fx-instructor-heading h2 { margin:0 0 6px; font-size:24px; }
+.fx-instructor-heading p:last-child { margin:0; color:var(--felynx-muted); font-size:13px; }
+.fx-instructor-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.fx-instructor-product { min-width:0; display:flex; gap:12px; padding:12px; border:1px solid var(--felynx-line); border-radius:13px; background:var(--pi-interior); }
+.fx-instructor-img { width:76px; height:76px; flex:none; display:grid; place-items:center; overflow:hidden; border-radius:10px; background:var(--pi-icono-fondo); color:var(--pi-icono); }
+.fx-instructor-img img { width:100%; height:100%; object-fit:cover; }
+.fx-instructor-product-text { flex:1; min-width:0; display:grid; gap:7px; }
+.fx-instructor-product-text>strong { font-size:14px; }
+.fx-instructor-product-text>small { color:var(--felynx-muted); font-size:11px; }
+.fx-instructor-product-text label,.fx-instructor-option label,.fx-instructor-checkout label { display:grid; gap:5px; color:var(--felynx-muted); font-size:11px; }
+.fx-instructor-option input { width:100%; min-height:34px; padding:6px 8px; border:1px solid var(--pi-campo-borde); border-radius:8px; background:var(--pi-tarjeta); color:var(--pi-texto); font:inherit; }
+.fx-instructor-variante { display:grid; gap:5px; color:var(--felynx-muted); font-size:11px; }
+.fx-instructor-option { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--felynx-muted); font-size:11px; }
+.fx-instructor-option label { width:76px; }
+.fx-instructor-checkout { margin-top:12px; display:flex; align-items:flex-end; gap:15px; padding:16px; border-radius:12px; background:var(--pi-interior); }
+.fx-instructor-checkout>label { width:180px; }
+.fx-instructor-checkout>div { display:grid; gap:4px; flex:1; color:var(--felynx-muted); font-size:11px; }
+.fx-instructor-checkout>div b { color:var(--felynx-ink); font-size:20px; }
+.fx-instructor-checkout>small { color:var(--felynx-muted); }
+.fx-instructor-history { display:grid; gap:9px; }
+.fx-instructor-history h3 { margin:0 0 4px; font-size:16px; }
+.fx-instructor-history article { display:flex; align-items:center; gap:14px; padding:12px; border:1px solid var(--felynx-line); border-radius:10px; background:var(--pi-interior); font-size:12px; }
+.fx-instructor-history article>div { flex:1; display:grid; gap:4px; }
+.fx-instructor-history small { color:var(--felynx-muted); }
+.fx-instructor-history article>span { color:var(--felynx-muted); }
+.fx-instructor-success { display:flex; gap:8px; align-items:center; color:var(--pi-texto); font-size:13px; }
+.fx-instructor-privacy { color:var(--felynx-muted); }
+.fx-instructor-checkout > .fx-instructor-metodo { flex: 0 1 230px; min-width: 165px; }
+@media (max-width:640px) {
+  .fx-instructor-heading { flex-direction:column; }
+  .fx-instructor-grid { grid-template-columns:1fr; }
+  .fx-instructor-checkout { flex-wrap:wrap; align-items:stretch; }
+  .fx-instructor-checkout>label { width:100%; }
+  .fx-instructor-checkout>div { min-width:90px; }
+  .fx-instructor-checkout>button { flex:1; }
+  .fx-instructor-history article { flex-wrap:wrap; }
+  .fx-instructor-history article>div { min-width:100%; }
+  .fx-instructor-checkout > .fx-instructor-metodo { flex-basis:100%; }
+}

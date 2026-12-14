@@ -7,6 +7,7 @@ import Mediciones from './Mediciones'
 import RenovarRecepcion from './RenovarRecepcion'
 import PagarVisitaCliente from './PagarVisitaCliente'
 import CajaTurno, { avisarVentaRegistrada, Visitante, nombreVisitanteValido } from './CajaTurno'
+import FelynxInstructor from './FelynxInstructor'
 
 // Misma preferencia de tema que usa el panel administrativo y la pantalla de login
 const CLAVE_TEMA = 'zona-fitness-tema'
@@ -163,6 +164,7 @@ function InstruccionesInstructores() {
 function PanelInstructores({ perfil, SelectorOpcion, SelectorFecha }) {
   const [mostrarMediciones, setMostrarMediciones] = useState(false)
   const [mostrarInstrucciones, setMostrarInstrucciones] = useState(false)
+  const [mostrarFelynx, setMostrarFelynx] = useState(false)
   const [ahora, setAhora] = useState(() => new Date())
 
 useEffect(() => {
@@ -458,18 +460,21 @@ useEffect(() => {
 
       <main className="pi-contenido">
         <nav className="pi-navegacion" aria-label="Panel del instructor">
-          <button type="button" aria-pressed={!mostrarMediciones && !mostrarInstrucciones}
-            className={`pi-boton ${!mostrarMediciones && !mostrarInstrucciones ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
-            onClick={() => { setMostrarMediciones(false); setMostrarInstrucciones(false) }}>Asistencia y caja</button>
-          <button type="button" aria-pressed={mostrarMediciones && !mostrarInstrucciones}
-            className={`pi-boton ${mostrarMediciones && !mostrarInstrucciones ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
-            onClick={() => { setMostrarMediciones(true); setMostrarInstrucciones(false) }}>Mediciones</button>
+          <button type="button" aria-pressed={!mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx}
+            className={`pi-boton ${!mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
+            onClick={() => { setMostrarMediciones(false); setMostrarInstrucciones(false); setMostrarFelynx(false) }}>Asistencia y caja</button>
+          <button type="button" aria-pressed={mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx}
+            className={`pi-boton ${mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
+            onClick={() => { setMostrarMediciones(true); setMostrarInstrucciones(false); setMostrarFelynx(false) }}>Mediciones</button>
           <button type="button" aria-pressed={mostrarInstrucciones}
             className={`pi-boton ${mostrarInstrucciones ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
-            onClick={() => setMostrarInstrucciones(true)}>Instrucciones</button>
+            onClick={() => { setMostrarInstrucciones(true); setMostrarFelynx(false) }}>Instrucciones</button>
+          <button type="button" aria-pressed={mostrarFelynx}
+            className={`pi-boton ${mostrarFelynx ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
+            onClick={() => { setMostrarFelynx(true); setMostrarInstrucciones(false) }}>Accesorios fitness</button>
         </nav>
         {mostrarInstrucciones && <InstruccionesInstructores />}
-        <div hidden={mostrarMediciones || mostrarInstrucciones} className="pi-operacion-turno">
+        <div hidden={mostrarMediciones || mostrarInstrucciones || mostrarFelynx} className="pi-operacion-turno">
         <div className="pi-pagina-titulo">
           <h1>Asistencia</h1>
           <p>Registra asistencias y cobros con tu cuenta en el turno activo.</p>
@@ -772,7 +777,8 @@ useEffect(() => {
         <CajaTurno operador={perfil.id} turnoId={!error && turno?.estado === 'abierto' ? turno.turno_id : null}
           solicitud={solicitudVisita} alCobrar={consultarTurno} SelectorOpcion={SelectorOpcion} />
         </div>
-        {mostrarMediciones && <div hidden={mostrarInstrucciones}>
+        {mostrarFelynx && <FelynxInstructor SelectorOpcion={SelectorOpcion} turnoId={!error && turno?.estado === 'abierto' ? turno.turno_id : null} />}
+        {mostrarMediciones && <div hidden={mostrarInstrucciones || mostrarFelynx}>
           <div className={modoOscuro ? 'pi-mediciones dark-mode' : 'pi-mediciones'}>
             <Mediciones operador={perfil.id} turnoId={!error && turno?.estado === 'abierto' ? turno.turno_id : null} clientes={[]} SelectorOpcion={SelectorOpcion} SelectorFecha={SelectorFecha} />
           </div>
