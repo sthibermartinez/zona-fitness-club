@@ -61,7 +61,7 @@ export default function FelynxInstructor({ turnoId, SelectorOpcion }) {
   }
 
   return <section className="pi-tarjeta fx-instructor">
-    <div className="fx-instructor-heading"><div><p className="pi-etiqueta">CATÁLOGO COMERCIAL</p><h2>Accesorios fitness</h2><p>Las ventas de accesorios se registran aparte de los ingresos de Zona Fitness Club.</p></div><button type="button" className="pi-boton pi-boton-secundario" onClick={cargar}>Actualizar</button></div>
+    <div className="fx-instructor-heading"><div><p className="pi-etiqueta">Catálogo comercial</p><h2>Accesorios fitness</h2><p>Las ventas de accesorios se registran aparte de los ingresos de Zona Fitness Club.</p></div><button type="button" className="pi-boton pi-boton-secundario" onClick={cargar}>Actualizar</button></div>
     {error && <p className="pi-error" role="alert">{error}</p>}{mensaje && <p className="fx-instructor-success" role="status"><Check size={16}/>{mensaje}</p>}
     {cargando ? <p>Cargando catálogo…</p> : productos.length===0 ? <p>No hay accesorios disponibles por el momento.</p> : <form onSubmit={registrar}>
       <div className="fx-instructor-grid">{productos.map(producto=><article className="fx-instructor-product" key={producto.id}><div className="fx-instructor-img">{producto.imagenes?.[0]?<img src={producto.imagenes[0]} alt={producto.nombre}/>:<ShoppingBag size={25}/>}</div><div className="fx-instructor-product-text"><strong>{producto.nombre}</strong><small>{producto.descripcion}</small>{producto.variantes.length>1&&<div className="fx-instructor-variante"><span>Variante</span><SelectorOpcion
