@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Zona Fitness Club",
+  "short_name": "Zona Fitness",
+  "description": "Administración de clientes, membresías, caja y asistencia de Zona Fitness Club.",
+  "lang": "es-GT",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "categories": ["business", "health", "fitness"],
+  "icons": [
+    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

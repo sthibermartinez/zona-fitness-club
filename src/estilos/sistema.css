@@ -1533,6 +1533,32 @@ body {
 }
 
 /* ── Movimiento reducido: sin desplazamientos, solo cambios de opacidad ─── */
+/* ── Pantallas táctiles y app instalada (PWA) ─────────────────────────── */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* iOS acerca la pantalla al tocar un campo con texto menor a 16px. */
+@media (pointer: coarse) {
+  :is(.app, .login-container, .pi-pantalla, .auth-loading) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+    font-size: 16px !important;
+  }
+}
+
+/* Con la app instalada y el teléfono en horizontal, evita el notch a los lados. */
+@media (display-mode: standalone) and (orientation: landscape) and (max-height: 500px) {
+  .app .main {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  .pi-pantalla {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .app :is(.vista-seccion, .vista-seccion .stats > *, .form-card, .cloud-error, .precio-especial-campo,
     .promo-details-row td, .custom-select-options, .calendar-popup, .confirmation-modal, .modal-overlay),
