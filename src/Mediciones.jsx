@@ -1,11 +1,12 @@
 import { corregirApellidosConocidos } from './apellidosConocidos'
 import { useEffect, useRef, useState } from 'react'
-import { Folder, Plus, Ruler, Save } from 'lucide-react'
+import { Folder, Gift, Plus, Ruler, Save } from 'lucide-react'
 import { supabase } from './supabase'
 import { calcularMediciones, kgPorLibra, nivelesActividad, objetivosCalorias } from './calcularMediciones'
 import './Mediciones.css'
 import FichaMedicion from './FichaMedicion'
 import { avisarVentaRegistrada } from './CajaTurno'
+import { PRECIO_MEDICION } from './reglasPrecios'
 
 const circunferencias = [
   ['cuello', 'Cuello'], ['hombros', 'Hombros (contorno completo)'],
@@ -81,6 +82,12 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
   const [turnos, setTurnos] = useState([])
   const [turnoElegido, setTurnoElegido] = useState(null)
   const [errorTurnos, setErrorTurnos] = useState('')
+  const [beneficios, setBeneficios] = useState([])
+  const [errorBeneficios, setErrorBeneficios] = useState('')
+  const [revisionBeneficios, setRevisionBeneficios] = useState(0)
+  const [beneficioActivo, setBeneficioActivo] = useState(null)
+  const pendientesGratis = beneficios.filter(beneficio => !beneficio.usado_en && !beneficio.vencido)
+  const usadosGratis = beneficios.filter(beneficio => beneficio.usado_en)
   const perfiles = carpetas.map(fila => {
     const anterior = clientes.find(item => String(item.id) === fila.cliente_id)
     return {
@@ -91,7 +98,8 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
     }
   })
   const cliente = perfiles.find(item => item.id === clienteId)
-  const mostrarFicha = nueva || Boolean(cliente)
+  const mostrarFicha = nueva || Boolean(cliente) || Boolean(beneficioActivo)
+  const nombreFicha = beneficioActivo?.nombre || cliente?.nombre || ''
   const fichaJuvenil = Number(datos.edad) >= 10 && Number(datos.edad) < 20
   const resultado = calcularMediciones(datos)
   const nivelElegido = nivelesActividad.find(nivel => nivel.id === datos.nivelActividad)
@@ -116,6 +124,21 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
       .catch(() => { if (vigente) setErrorCarpetas('No se pudieron consultar las carpetas guardadas.') })
     return () => { vigente = false }
   }, [revisionCarpetas])
+
+  useEffect(() => {
+    let vigente = true
+    supabase.rpc('beneficios_medicion').then(({ data, error }) => {
+      if (!vigente) return
+      if (error) {
+        setErrorBeneficios(error.code === 'PGRST202' ? '' : 'No se pudieron consultar las mediciones gratis por promoción.')
+        setBeneficios([])
+        return
+      }
+      setErrorBeneficios('')
+      setBeneficios(data || [])
+    })
+    return () => { vigente = false }
+  }, [revisionBeneficios])
 
   useEffect(() => {
     if (!clienteId) return
@@ -151,9 +174,11 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
     ? turnos.find(turno => turno.id === turnoElegido)?.id ?? (turnos.length === 1 ? turnos[0].id : null)
     : turnoId
 
-  function elegir(id, iniciarNueva = false) {
+  function elegir(id, iniciarNueva = false, beneficio = undefined) {
     setClienteId(id)
     setNueva(iniciarNueva)
+    setBeneficioActivo(beneficio !== undefined ? beneficio
+      : id ? pendientesGratis.find(item => item.cliente_id === id) || null : null)
     setPersona({ nombre: '', telefono: '' })
     carpetaNueva.current = iniciarNueva ? crypto.randomUUID() : null
     setHistorial([])
@@ -185,12 +210,16 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
     }
     setPendiente(solicitud)
     try {
-      const { data, error } = await supabase.rpc('guardar_y_cobrar_medicion', solicitud)
+      const promocional = Boolean(solicitud.p_beneficio)
+      const { data, error } = await supabase.rpc(promocional ? 'usar_medicion_promocional' : 'guardar_y_cobrar_medicion', solicitud)
       if (error) {
         if (/^(P0001|22\d{3}|23\d{3}|PGRST202)$/.test(error.code || '')) {
           sessionStorage.removeItem(clavePendiente)
           setPendiente(null)
-          setError(error.code === 'PGRST202' ? 'Instala el SQL de cobro de mediciones para continuar.' : error.message)
+          setError(error.code === 'PGRST202'
+            ? (promocional ? 'Aplica en Supabase la actualización de la Promoción de Enero para usar la medición gratis.' : 'Instala el SQL de cobro de mediciones para continuar.')
+            : error.message)
+          if (promocional) setRevisionBeneficios(actual => actual + 1)
           return
         }
         throw error
@@ -207,9 +236,15 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
       }
       setDatos(inicial)
       setFecha(hoy())
-      setFichaEnvio({ ...data, nombre: data.nombre_persona || cliente?.nombre || 'Persona medida',
-        telefono: data.telefono_persona || cliente?.telefono })
-      setMensaje('Medición guardada y cobro de Q35 registrado.')
+      setFichaEnvio({ ...data, nombre: data.nombre_persona || nombreFicha || 'Persona medida',
+        telefono: data.telefono_persona || cliente?.telefono || beneficioActivo?.telefono })
+      setMensaje(promocional
+        ? `Medición gratis registrada con la ${data.beneficioPromocion || 'promoción'} · Q0`
+        : `Medición guardada y cobro de Q${PRECIO_MEDICION} registrado`)
+      if (promocional) {
+        setBeneficioActivo(null)
+        setRevisionBeneficios(actual => actual + 1)
+      }
       avisarVentaRegistrada(true)
     } catch {
       setError('No se pudo confirmar el cobro. Usa Reintentar cobro para recuperar la misma operación.')
@@ -280,6 +315,13 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
       setError('Escribe un nombre y dos apellidos, y un teléfono de 8 dígitos.')
       return
     }
+    if (beneficioActivo && !editando) {
+      confirmarCobro({
+        p_beneficio: beneficioActivo.id, p_operacion: crypto.randomUUID(), p_turno: turnoActivo,
+        p_metodo: metodo, p_fecha: fecha, p_datos: datos
+      })
+      return
+    }
     confirmarCobro({
       p_operacion: crypto.randomUUID(), p_turno: turnoActivo, p_metodo: metodo,
       p_cliente: nueva ? carpetaNueva.current : clienteId, p_fecha: fecha, p_datos: datos,
@@ -319,16 +361,46 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
     {fichaEnvio && <FichaMedicion key={fichaEnvio.id} ficha={fichaEnvio} medidas={circunferencias}
       cerrar={() => setFichaEnvio(null)} />}
     {pendiente && <div className="content-card">
-      <p>Medición pendiente de confirmar · Q35</p>
+      <p>Medición pendiente de confirmar · {pendiente.p_beneficio ? 'Q0 · medición gratis' : `Q${PRECIO_MEDICION}`}</p>
       <button type="button" className="primary-button" disabled={guardando} onClick={() => confirmarCobro(pendiente)}>
         {guardando ? 'Confirmando…' : 'Reintentar cobro'}
       </button>
       {error && <p role="alert">{error}</p>}
     </div>}
     {mostrarFicha && !pendiente && <div className="content-card section-actions">
-      <strong>{nueva ? 'Medición nueva' : cliente.nombre}</strong>
+      <strong>{nueva ? 'Medición nueva' : nombreFicha}</strong>
       <button type="button" className="cancel-button" disabled={guardando} onClick={() => elegir('')}>Volver a carpetas</button>
     </div>}
+
+    {!mostrarFicha && !pendiente && (pendientesGratis.length > 0 || usadosGratis.length > 0 || errorBeneficios) && <section className="content-card mediciones-gratis" aria-labelledby="mediciones-gratis-titulo">
+      <div className="mediciones-gratis-encabezado">
+        <span className="mediciones-gratis-icono" aria-hidden="true"><Gift size={18} strokeWidth={1.75} /></span>
+        <div>
+          <h3 id="mediciones-gratis-titulo">Mediciones gratis por promoción</h3>
+          <p>Nuevos inscritos con derecho a una medición sin costo. Se puede usar una sola vez.</p>
+        </div>
+      </div>
+      {errorBeneficios && <p role="alert">{errorBeneficios}</p>}
+      {pendientesGratis.length > 0 ? <ul className="mediciones-gratis-lista">
+        {pendientesGratis.map(beneficio => <li key={beneficio.id}>
+          <div>
+            <strong>{beneficio.nombre}</strong>
+            <span>{beneficio.promocion_nombre} · inscripción {beneficio.otorgado_en.split('-').reverse().join('/')}
+              {beneficio.vigente_hasta ? ` · válida hasta ${beneficio.vigente_hasta.split('-').reverse().join('/')}` : ''}</span>
+          </div>
+          <button type="button" className="primary-button" onClick={() => elegir(beneficio.cliente_id, false, beneficio)}>
+            Registrar medición gratis
+          </button>
+        </li>)}
+      </ul> : !errorBeneficios && <p className="empty">No hay mediciones gratis pendientes.</p>}
+      {usadosGratis.length > 0 && <details className="mediciones-gratis-usadas">
+        <summary>Beneficios ya utilizados · {usadosGratis.length}</summary>
+        <ul>{usadosGratis.map(beneficio => <li key={beneficio.id}>
+          <strong>{beneficio.nombre}</strong>
+          <span>Medición del {(beneficio.medicion_fecha || '').split('-').reverse().join('/')} · {beneficio.promocion_nombre}</span>
+        </li>)}</ul>
+      </details>}
+    </section>}
 
     {!mostrarFicha && <div className="content-card">
       <h3>Carpetas de mediciones</h3>
@@ -445,6 +517,19 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
           </section>
           {!editando && <section className="mediciones-bloque">
             <h3>Cobro de la medición</h3>
+            {beneficioActivo && <div className="mediciones-beneficio" role="status">
+              <Gift size={18} strokeWidth={1.75} aria-hidden="true" />
+              <div>
+                <strong>Medición gratis · {beneficioActivo.promocion_nombre}</strong>
+                <span>Se registra en caja a Q0 y el beneficio queda marcado como utilizado.</span>
+              </div>
+              {cliente && <button type="button" className="cancel-button" disabled={guardando}
+                onClick={() => setBeneficioActivo(null)}>Cobrar Q{PRECIO_MEDICION}</button>}
+            </div>}
+            {!beneficioActivo && cliente && pendientesGratis.some(item => item.cliente_id === clienteId) && <p className="campo-ayuda">
+              Esta persona tiene una medición gratis pendiente.{' '}
+              <button type="button" className="boton-enlace" onClick={() => setBeneficioActivo(pendientesGratis.find(item => item.cliente_id === clienteId))}>Usar medición gratis</button>
+            </p>}
             <div className="form-grid">
               {administrador && <SelectorMedicion SelectorOpcion={SelectorOpcion}
                 etiqueta="Turno de caja" opciones={turnos.map(turno => ({ id: turno.id, etiqueta: `Turno ${turno.numero}` }))}
@@ -464,7 +549,7 @@ export default function Mediciones({ clientes, SelectorOpcion, SelectorFecha, op
               setError('')
             }}>Cancelar edición</button>}
             <button type="submit" className="primary-button" disabled={guardando || (!editando && !turnoActivo)}>
-              <Save size={16} /> {editando ? 'Guardar cambios' : 'Guardar y cobrar · Q35'}
+              <Save size={16} /> {editando ? 'Guardar cambios' : beneficioActivo ? 'Guardar medición gratis · Q0' : `Guardar y cobrar · Q${PRECIO_MEDICION}`}
             </button>
           </div>
           {error && !porEliminar && <p role="alert">{error}</p>}

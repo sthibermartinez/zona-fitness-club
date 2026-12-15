@@ -481,7 +481,7 @@ useEffect(() => {
         </div>
 
         <section className="pi-tarjeta">
-          <p className="pi-etiqueta">TURNO ACTUAL</p>
+          <p className="pi-etiqueta">Turno actual</p>
 
           {error && <p className="pi-error">{error}</p>}
 
@@ -523,15 +523,15 @@ useEffect(() => {
                 <>
                   <div className="pi-datos">
                     <div className="pi-dato">
-                      <p className="pi-dato-etiqueta">ABIERTO POR</p>
+                      <p className="pi-dato-etiqueta">Abierto por</p>
                       <p className="pi-dato-valor">{turno.abierto_por}</p>
                     </div>
                     <div className="pi-dato">
-                      <p className="pi-dato-etiqueta">HORA DE APERTURA</p>
+                      <p className="pi-dato-etiqueta">Hora de apertura</p>
                       <p className="pi-dato-valor">{formatearHoraRegistro(turno.abierto_en)}</p>
                     </div>
                     <div className="pi-dato">
-                      <p className="pi-dato-etiqueta">ASISTENCIAS</p>
+                      <p className="pi-dato-etiqueta">Asistencias</p>
                       <p className="pi-dato-valor">{turno.total_asistencias}</p>
                     </div>
                   </div>
@@ -550,11 +550,11 @@ useEffect(() => {
               {turno.estado === 'cerrado' && (
                 <div className="pi-datos">
                   <div className="pi-dato">
-                    <p className="pi-dato-etiqueta">HORA DE CIERRE</p>
+                    <p className="pi-dato-etiqueta">Hora de cierre</p>
                     <p className="pi-dato-valor">{formatearHoraRegistro(turno.cerrado_en)}</p>
                   </div>
                   <div className="pi-dato">
-                    <p className="pi-dato-etiqueta">ASISTENCIAS</p>
+                    <p className="pi-dato-etiqueta">Asistencias</p>
                     <p className="pi-dato-valor">{turno.total_asistencias}</p>
                   </div>
                 </div>
@@ -565,7 +565,7 @@ useEffect(() => {
 
         {!error && turno && !turno.fuera_de_horario && turno.estado !== 'abierto' && (
           <section className="pi-tarjeta pi-seccion">
-            <p className="pi-etiqueta">REGISTRAR ASISTENCIA</p>
+            <p className="pi-etiqueta">Registrar asistencia</p>
             <p className="pi-texto">
               {turno.estado === 'pendiente'
                 ? 'Abre el turno para comenzar a registrar asistencias.'
@@ -576,7 +576,7 @@ useEffect(() => {
 
         {!error && turno?.estado === 'abierto' && (
           <section className="pi-tarjeta pi-seccion">
-            <p className="pi-etiqueta">REGISTRAR ASISTENCIA</p>
+            <p className="pi-etiqueta">Registrar asistencia</p>
 
             {mensajeExito && <p className="pi-exito">{mensajeExito}</p>}
 
@@ -673,11 +673,11 @@ useEffect(() => {
 
             {seleccionado && (
               <div className="pi-verificacion">
-                <p className="pi-dato-etiqueta">VERIFICACIÓN DEL CLIENTE</p>
+                <p className="pi-dato-etiqueta">Verificación del cliente</p>
                 <h2 className="pi-titulo pi-titulo-cliente">{seleccionado.nombre}</h2>
                 <div className="pi-datos">
                   <div className="pi-dato">
-                    <p className="pi-dato-etiqueta">MEMBRESÍA</p>
+                    <p className="pi-dato-etiqueta">Membresía</p>
                     <p className="pi-dato-valor">
                       <span className={`pi-insignia pi-insignia-${estadoSeleccionado}`}>
                         {ETIQUETAS_CLIENTE[estadoSeleccionado]}
@@ -685,7 +685,7 @@ useEffect(() => {
                     </p>
                   </div>
                   <div className="pi-dato">
-                    <p className="pi-dato-etiqueta">VENCIMIENTO</p>
+                    <p className="pi-dato-etiqueta">Vencimiento</p>
                     <p className="pi-dato-valor">{formatearFechaCorta(seleccionado.vencimiento)}</p>
                   </div>
                 </div>

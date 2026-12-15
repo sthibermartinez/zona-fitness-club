@@ -200,7 +200,14 @@ export default function RenovarRecepcion({ cliente, turno, operador, onCobro, Se
       </>}
       {cotizacion && <>
         {cotizacion.telefonoFamiliar && <p>WhatsApp familiar · <strong>{cotizacion.telefonoFamiliar}</strong></p>}
+        {cotizacion.promocionInscripcion && <div className="pi-promocion" role="status">
+          <strong>{cotizacion.promocionInscripcion.nombre}</strong>
+          <span>Inscripción {moneda(cotizacion.cuotaInscripcion)} en lugar de {moneda(cotizacion.promocionInscripcion.cuotaNormal ?? 50)}
+            {cotizacion.promocionInscripcion.medicionGratis ? ' · incluye medición corporal gratis' : ''}</span>
+        </div>}
         {cotizacion.promocion && <p>Promoción · <strong>{cotizacion.promocion}</strong></p>}
+        {cotizacion.precioEspecial !== undefined && <p>Precio especial del cliente · <strong>{moneda(cotizacion.precioEspecial)}</strong></p>}
+        {cotizacion.precioEspecialOmitido !== undefined && <p>Se cobra la promoción; no se combina con su precio especial de {moneda(cotizacion.precioEspecialOmitido)}.</p>}
         {cotizacion.cuotaInscripcion > 0 && <p>{cotizacion.reactivacion ? 'Reinscripción' : 'Inscripción'} · {moneda(cotizacion.cuotaInscripcion)}</p>}
         <p>{cotizacion.metodoPago || 'Efectivo'} · <strong>{moneda(cotizacion.precio)}</strong></p>
         <p>Fecha del pago · {fecha(cotizacion.fechaPago)}</p>

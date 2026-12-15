@@ -1,0 +1,1576 @@
+/*
+  Zona Fitness Club · Sistema visual
+  -----------------------------------
+  Capa que se carga al final (main.jsx) y unifica la apariencia de todos los módulos
+  sin reescribir las hojas anteriores. Conserva la identidad: negro, amarillo #f5c400
+  y Montserrat. Los valores viven en variables: el tema oscuro solo cambia variables.
+
+  Movimiento (principios de Emil Kowalski): solo transform y opacity, curvas ease-out
+  fuertes, 140–240 ms, sin animaciones en acciones de alta frecuencia y con una versión
+  reducida para quien pide menos movimiento.
+*/
+
+/* ── Tokens ─────────────────────────────────────────────────────────────── */
+.app,
+.login-container,
+.auth-loading,
+.pi-pantalla {
+  --zf-amarillo: #f5c400;
+  --zf-amarillo-hover: #e6b800;
+  --zf-amarillo-suave: #fff6cc;
+  --zf-amarillo-tinta: #6f5800;
+  --zf-sobre-amarillo: #141200;
+
+  --zf-fondo: #f5f5f4;
+  --zf-superficie: #ffffff;
+  --zf-superficie-2: #fafaf9;
+  --zf-campo: #fafaf9;
+  --zf-hover: #f4f4f3;
+  --zf-borde: rgba(23, 23, 23, 0.09);
+  --zf-borde-fuerte: rgba(23, 23, 23, 0.18);
+
+  --zf-texto: #171717;
+  --zf-texto-2: #4a4846;
+  --zf-texto-3: #6f6b67;
+
+  --zf-ok: #157347;
+  --zf-ok-fondo: #e8f5ee;
+  --zf-error: #b42318;
+  --zf-error-fondo: #fdeceb;
+  --zf-aviso: #7a5a00;
+  --zf-aviso-fondo: #fff4cf;
+  --zf-neutro-fondo: #efefee;
+
+  --zf-anillo: 0 0 0 3px rgba(245, 196, 0, 0.35);
+  --zf-sombra-1: 0 1px 2px rgba(17, 17, 17, 0.04), 0 1px 1px rgba(17, 17, 17, 0.02);
+  --zf-sombra-flotante: 0 16px 40px -12px rgba(17, 17, 17, 0.28), 0 4px 10px -4px rgba(17, 17, 17, 0.08);
+  --zf-velo: rgba(10, 10, 10, 0.52);
+
+  --zf-radio-control: 10px;
+  --zf-radio-tarjeta: 14px;
+  --zf-radio-panel: 18px;
+
+  --zf-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --zf-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --zf-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --zf-rapida: 140ms;
+  --zf-media: 200ms;
+  --zf-modal: 240ms;
+}
+
+.app.dark-mode,
+.login-container.dark-mode,
+.pi-pantalla.pi-oscuro {
+  --zf-amarillo-suave: #3a3210;
+  --zf-amarillo-tinta: #f5c400;
+
+  --zf-fondo: #151515;
+  --zf-superficie: #222222;
+  --zf-superficie-2: #1c1c1c;
+  --zf-campo: #2a2a2a;
+  --zf-hover: #2a2a2a;
+  --zf-borde: rgba(255, 255, 255, 0.08);
+  --zf-borde-fuerte: rgba(255, 255, 255, 0.16);
+
+  --zf-texto: #f5f5f4;
+  --zf-texto-2: #cfccc8;
+  --zf-texto-3: #a39f9a;
+
+  --zf-ok: #6fd39f;
+  --zf-ok-fondo: #15301f;
+  --zf-error: #ff9d94;
+  --zf-error-fondo: #3a1715;
+  --zf-aviso: #f5c400;
+  --zf-aviso-fondo: #362e0f;
+  --zf-neutro-fondo: #2e2e2e;
+
+  --zf-sombra-1: none;
+  --zf-sombra-flotante: 0 18px 44px -12px rgba(0, 0, 0, 0.7);
+  --zf-velo: rgba(0, 0, 0, 0.66);
+}
+
+/* ── Base y superficies del navegador ───────────────────────────────────── */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app,
+.pi-pantalla {
+  color: var(--zf-texto);
+  font-size: 14px;
+  line-height: 1.5;
+  accent-color: var(--zf-amarillo);
+}
+
+.app ::selection,
+.pi-pantalla ::selection,
+.login-container ::selection {
+  background: rgba(245, 196, 0, 0.4);
+  color: inherit;
+}
+
+.app :is(input, textarea),
+.pi-pantalla :is(input, textarea) {
+  caret-color: var(--zf-amarillo-tinta);
+}
+
+.app :is(button, a, input, textarea, [tabindex]):focus-visible,
+.pi-pantalla :is(button, a, input, textarea, [tabindex]):focus-visible,
+.login-container :is(button, input):focus-visible {
+  outline: 2px solid var(--zf-amarillo);
+  outline-offset: 2px;
+}
+
+.app :is(h1, h2, h3, h4) {
+  text-wrap: balance;
+}
+
+.app :is(td, .stat-card h2, .report-kpi h3, .recepcion-recibo-importe strong, .celda-numero),
+.pi-pantalla .pi-dato-valor {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Estructura ─────────────────────────────────────────────────────────── */
+.app {
+  background: var(--zf-fondo);
+}
+
+.app .main {
+  background: var(--zf-fondo);
+  padding: 32px 40px 56px;
+  max-width: 1600px;
+}
+
+.app .sidebar {
+  padding: 28px 16px;
+}
+
+.app .brand {
+  padding: 4px 12px 32px;
+}
+
+.app .brand h2 {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.app .brand small {
+  margin-top: 6px;
+  color: #a3a3a3;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.app .menu-title {
+  margin: 0 12px 8px;
+  color: #8a8a8a;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.app .sidebar nav {
+  gap: 2px;
+}
+
+.app .sidebar nav button {
+  min-height: 40px;
+  padding: 10px 12px;
+  gap: 12px;
+  border-radius: var(--zf-radio-control);
+  color: #b5b5b5;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color var(--zf-media) ease, color var(--zf-media) ease, transform var(--zf-rapida) var(--zf-ease-out);
+}
+
+.app .sidebar nav button svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.app .sidebar nav button.active {
+  background: var(--zf-amarillo);
+  color: var(--zf-sobre-amarillo);
+}
+
+.app .topbar {
+  margin-bottom: 28px;
+  gap: 16px;
+}
+
+.app .topbar h1 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.app .welcome {
+  padding: 24px 28px;
+  margin-bottom: 20px;
+  border-radius: var(--zf-radio-panel);
+  background: #141414;
+}
+
+.app .welcome h2 {
+  margin-bottom: 4px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.app .welcome p {
+  color: #a8a8a8;
+  font-size: 13px;
+}
+
+.app .welcome p::first-letter {
+  text-transform: uppercase;
+}
+
+.app .welcome .welcome-estado {
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  color: #e8e8e8;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ── Encabezados de sección ─────────────────────────────────────────────── */
+.app .section-actions {
+  margin-bottom: 24px;
+  align-items: flex-end;
+}
+
+.app .section-actions h2 {
+  margin-bottom: 4px;
+  color: var(--zf-texto);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.app .section-actions h2 svg {
+  vertical-align: -3px;
+}
+
+.app .section-actions p,
+.app .content-card > p {
+  color: var(--zf-texto-3);
+  font-size: 13px;
+}
+
+.app .dashboard-section-title,
+.app .main > h3 {
+  margin: 8px 0 12px;
+  color: var(--zf-texto);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ── Tarjetas ───────────────────────────────────────────────────────────── */
+.app .content-card,
+.app .stat-card,
+.app .report-kpi {
+  background: var(--zf-superficie);
+  border: 1px solid var(--zf-borde);
+  box-shadow: var(--zf-sombra-1);
+  color: var(--zf-texto);
+}
+
+.app .content-card {
+  padding: 24px;
+  margin-bottom: 20px;
+  border-radius: var(--zf-radio-panel);
+}
+
+.app .content-card h3 {
+  color: var(--zf-texto);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.app .content-card h3 svg {
+  vertical-align: -3px;
+}
+
+.app .form-card {
+  border-top: 1px solid var(--zf-borde);
+}
+
+.app .stats {
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.app .stat-card {
+  padding: 20px;
+  border-radius: var(--zf-radio-tarjeta);
+}
+
+.app .stat-card p {
+  margin-bottom: 10px;
+  color: var(--zf-texto-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.app .stat-card h2 {
+  margin-bottom: 4px;
+  color: var(--zf-texto);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.app .stat-card small {
+  color: var(--zf-texto-3);
+  font-size: 12px;
+}
+
+.app .report-kpi span {
+  letter-spacing: 0;
+}
+
+/* ── Botones ────────────────────────────────────────────────────────────── */
+.app :is(.primary-button, .cancel-button, .modal-primary-button, .modal-cancel-button, .modal-delete-button,
+  .promo-edit-expanded, .promo-delete-expanded, .whatsapp-button, .logout-cancel, .logout-confirm),
+.login-card button[type="submit"],
+.pi-pantalla .pi-boton {
+  min-height: 40px;
+  border-radius: var(--zf-radio-control);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  transition:
+    background-color var(--zf-media) ease,
+    border-color var(--zf-media) ease,
+    color var(--zf-media) ease,
+    box-shadow var(--zf-media) ease,
+    transform var(--zf-rapida) var(--zf-ease-out);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app :is(.primary-button, .cancel-button) {
+  padding: 10px 16px;
+}
+
+.app :is(.primary-button, .modal-primary-button, .logout-confirm),
+.login-card button[type="submit"] {
+  background: var(--zf-amarillo);
+  color: var(--zf-sobre-amarillo);
+  border: 1px solid transparent;
+}
+
+.app :is(.cancel-button, .modal-cancel-button, .logout-cancel) {
+  background: var(--zf-superficie);
+  color: var(--zf-texto);
+  border: 1px solid var(--zf-borde-fuerte);
+}
+
+.app .modal-delete-button {
+  background: #c8322a;
+  color: #ffffff;
+  border: 1px solid transparent;
+}
+
+/* El hover cambia color, nunca la posición. */
+.app :is(.primary-button, .cancel-button, .modal-primary-button, .modal-cancel-button, .modal-delete-button,
+  .promo-edit-expanded, .promo-delete-expanded, .delete-client-button, .whatsapp-button):hover,
+.login-card button[type="submit"]:hover {
+  transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app :is(.primary-button, .modal-primary-button, .logout-confirm):hover:not(:disabled),
+  .login-card button[type="submit"]:hover:not(:disabled) {
+    background: var(--zf-amarillo-hover);
+  }
+
+  .app :is(.cancel-button, .modal-cancel-button, .logout-cancel):hover:not(:disabled) {
+    background: var(--zf-hover);
+    border-color: var(--zf-borde-fuerte);
+  }
+
+  .app .modal-delete-button:hover:not(:disabled) {
+    background: #a9271f;
+  }
+
+  .app .sidebar nav button:not(.active):hover {
+    background: #222222;
+    color: #ffffff;
+  }
+}
+
+/* Presión: respuesta inmediata y discreta. */
+.app :is(.primary-button, .cancel-button, .modal-primary-button, .modal-cancel-button, .modal-delete-button,
+  .promo-edit-expanded, .promo-delete-expanded, .delete-client-button, .whatsapp-button, .theme-toggle,
+  .logout-button, .logout-cancel, .logout-confirm, .modal-close, .custom-select-trigger, .boton-enlace):active:not(:disabled),
+.app .sidebar nav button:active,
+.login-card button[type="submit"]:active:not(:disabled),
+.pi-pantalla .pi-boton:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.app :is(.primary-button, .cancel-button, .modal-primary-button, .modal-cancel-button, .modal-delete-button):disabled,
+.login-card button[type="submit"]:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.app .boton-enlace {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--zf-amarillo-tinta);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ── Formularios ────────────────────────────────────────────────────────── */
+.app .form-grid {
+  gap: 16px 20px;
+}
+
+.app :is(.form-grid label, .renewal-form > label, .renewal-form label, .template-message-label, .precio-especial label) {
+  gap: 6px;
+  color: var(--zf-texto-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.app :is(.form-grid input:not([type="checkbox"]):not([type="radio"]), .renewal-form input:not([type="checkbox"]), .search-box, .custom-select-trigger, .date-input, .precio-especial input),
+.login-card input {
+  min-height: 44px;
+  height: 44px;
+  border: 1px solid var(--zf-borde-fuerte);
+  border-radius: var(--zf-radio-control);
+  background: var(--zf-campo);
+  color: var(--zf-texto);
+  font-size: 14px;
+  transition: border-color var(--zf-media) ease, box-shadow var(--zf-media) ease, background-color var(--zf-media) ease;
+}
+
+.app :is(.form-grid input, .renewal-form input, .precio-especial input)::placeholder,
+.app .search-box input::placeholder {
+  color: var(--zf-texto-3);
+}
+
+.app :is(.form-grid input:not([type="checkbox"]):not([type="radio"]), .renewal-form input:not([type="checkbox"]), .precio-especial input):focus,
+.app .search-box:focus-within,
+.app .custom-select-trigger.select-open,
+.app .date-input.date-input-open,
+.login-card input:focus {
+  border-color: var(--zf-amarillo);
+  background: var(--zf-superficie);
+  box-shadow: var(--zf-anillo);
+  outline: none;
+}
+
+.app :is(.form-grid input[readonly], .renewal-form input[readonly]) {
+  background: var(--zf-neutro-fondo);
+  color: var(--zf-texto-2);
+  border-color: transparent;
+}
+
+.app :is(.form-grid input, .precio-especial input)[aria-invalid="true"] {
+  border-color: var(--zf-error);
+}
+
+.app .search-box {
+  max-width: 420px;
+  padding: 0 12px;
+  color: var(--zf-texto-3);
+}
+
+.app .search-box input {
+  height: 100%;
+  background: transparent;
+  color: var(--zf-texto);
+  font-size: 14px;
+}
+
+.app .form-buttons {
+  margin-top: 24px;
+  gap: 12px;
+}
+
+.app .custom-select-trigger {
+  font-weight: 500;
+}
+
+.app :is(.custom-select-options, .calendar-popup) {
+  border: 1px solid var(--zf-borde);
+  border-radius: var(--zf-radio-tarjeta);
+  box-shadow: var(--zf-sombra-flotante);
+  transform-origin: top center;
+  animation: zf-desplegar var(--zf-media) var(--zf-ease-out) both;
+}
+
+.app .custom-select-option {
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color var(--zf-rapida) ease;
+}
+
+.app .custom-select-option.option-selected {
+  font-weight: 600;
+}
+
+.app .select-chevron {
+  transition: transform var(--zf-media) var(--zf-ease-out);
+}
+
+.campo-ayuda,
+.app .nota-formulario {
+  margin-top: 4px;
+  color: var(--zf-texto-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.app .nota-formulario {
+  margin-top: 16px;
+}
+
+.campo-error {
+  margin-top: 4px;
+  color: var(--zf-error);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Interruptor con texto (precio especial, beneficios de promoción) */
+.campo-interruptor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.campo-interruptor > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.campo-interruptor-titulo {
+  color: var(--zf-texto);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.campo-interruptor-ayuda {
+  color: var(--zf-texto-3);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.app .form-grid .campo-interruptor {
+  grid-column: 1 / -1;
+  padding: 14px 16px;
+  border: 1px solid var(--zf-borde);
+  border-radius: var(--zf-radio-tarjeta);
+  background: var(--zf-superficie-2);
+}
+
+/* Interruptor: el pulgar se desliza, el fondo cambia de color. */
+.app .switch-control,
+.pi-pantalla .switch-control {
+  width: 44px;
+  height: 26px;
+}
+
+.app .switch-control input,
+.pi-pantalla .switch-control input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.app .switch-slider {
+  background: #cfcdca;
+  transition: background-color var(--zf-media) ease;
+}
+
+.app.dark-mode .switch-slider {
+  background: #4a4a4a;
+}
+
+.app .switch-slider::before {
+  width: 20px;
+  height: 20px;
+  top: 3px;
+  left: 3px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.08);
+  transition: transform var(--zf-media) var(--zf-ease-out);
+}
+
+.app .switch-control input:checked + .switch-slider {
+  background: var(--zf-amarillo);
+}
+
+.app .switch-control input:checked + .switch-slider::before {
+  transform: translateX(18px);
+}
+
+.app .switch-control input:focus-visible + .switch-slider {
+  box-shadow: var(--zf-anillo);
+}
+
+.app .switch-control:active .switch-slider::before {
+  transform: scale(0.92);
+}
+
+.app .switch-control:active input:checked + .switch-slider::before {
+  transform: translateX(18px) scale(0.92);
+}
+
+/* Precio especial en la ficha del cliente */
+.app .precio-especial {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid var(--zf-borde);
+  border-radius: var(--zf-radio-tarjeta);
+  background: var(--zf-superficie-2);
+  transition: border-color var(--zf-media) ease, background-color var(--zf-media) ease;
+}
+
+.app .precio-especial.precio-especial-activo {
+  border-color: rgba(245, 196, 0, 0.55);
+  background: var(--zf-amarillo-suave);
+}
+
+.app .precio-especial-campo {
+  max-width: 320px;
+  margin-top: 16px;
+  animation: zf-entrada var(--zf-media) var(--zf-ease-out) both;
+}
+
+.app .precio-especial-campo label {
+  display: flex;
+  flex-direction: column;
+}
+
+.campo-moneda {
+  position: relative;
+  display: block;
+}
+
+.campo-moneda > span {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  color: var(--zf-texto-3);
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.app .campo-moneda input {
+  width: 100%;
+  padding-left: 30px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inscripción con promoción en el alta */
+.app .inscripcion-promocion {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  padding: 10px 14px;
+  border: 1px solid rgba(245, 196, 0, 0.55);
+  border-radius: var(--zf-radio-control);
+  background: var(--zf-amarillo-suave);
+}
+
+.app .inscripcion-promocion span {
+  color: var(--zf-texto-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.app .inscripcion-promocion strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.app .inscripcion-promocion s {
+  margin-left: 6px;
+  color: var(--zf-texto-3);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.app .inscripcion-promocion small {
+  color: var(--zf-amarillo-tinta);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ── Tablas ─────────────────────────────────────────────────────────────── */
+.app :is(.table-container, .promo-table-container) {
+  border-radius: var(--zf-radio-tarjeta);
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.app th {
+  padding: 12px;
+  color: var(--zf-texto-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--zf-borde);
+  background: var(--zf-superficie);
+}
+
+.app td {
+  padding: 14px 12px;
+  color: var(--zf-texto);
+  font-size: 13px;
+  border-bottom: 1px solid var(--zf-borde);
+  vertical-align: middle;
+}
+
+.app tbody tr {
+  transition: background-color var(--zf-rapida) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app tbody tr:hover {
+    background: var(--zf-hover);
+  }
+}
+
+.app .promo-row-expanded {
+  background: var(--zf-superficie-2);
+}
+
+.app .promo-expand-icon {
+  transition: transform var(--zf-media) var(--zf-ease-out);
+}
+
+.app .promo-details-row td {
+  animation: zf-entrada var(--zf-media) var(--zf-ease-out) both;
+}
+
+.app .client-promo-label {
+  display: block;
+  margin-top: 4px;
+  color: var(--zf-texto-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.app .etiqueta-precio-especial {
+  color: var(--zf-amarillo-tinta);
+  font-weight: 600;
+}
+
+/* Estados como etiquetas discretas */
+.app :is(.status-active, .status-expired, .status-upcoming),
+.etiqueta-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.app .status-active,
+.etiqueta-ok {
+  background: var(--zf-ok-fondo);
+  color: var(--zf-ok);
+}
+
+.app .status-expired,
+.etiqueta-error {
+  background: var(--zf-error-fondo);
+  color: var(--zf-error);
+}
+
+.app .status-upcoming,
+.etiqueta-aviso {
+  background: var(--zf-aviso-fondo);
+  color: var(--zf-aviso);
+}
+
+.etiqueta-neutra {
+  background: var(--zf-neutro-fondo);
+  color: var(--zf-texto-2);
+}
+
+.app .promo-total {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--zf-neutro-fondo);
+  color: var(--zf-texto-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* ── Ventanas emergentes ────────────────────────────────────────────────── */
+.app .modal-overlay,
+.logout-modal-overlay,
+.pi-pantalla .pi-modal-fondo {
+  background: var(--zf-velo, rgba(10, 10, 10, 0.52));
+  backdrop-filter: none;
+  animation: zf-velo var(--zf-media) ease-out both;
+}
+
+.app .confirmation-modal,
+.logout-modal,
+.pi-pantalla .pi-modal {
+  border: 1px solid var(--zf-borde);
+  border-radius: var(--zf-radio-panel);
+  background: var(--zf-superficie);
+  color: var(--zf-texto);
+  box-shadow: var(--zf-sombra-flotante);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: zf-ventana var(--zf-modal) var(--zf-ease-out) both;
+}
+
+.app .confirmation-modal {
+  padding: 28px;
+}
+
+.app .confirmation-modal h2 {
+  color: var(--zf-texto);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.app .modal-description {
+  color: var(--zf-texto-3);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.app .modal-icon {
+  width: 52px;
+  height: 52px;
+  margin-bottom: 16px;
+}
+
+.app .modal-close {
+  border-radius: var(--zf-radio-control);
+  background: transparent;
+  color: var(--zf-texto-3);
+  transition: background-color var(--zf-rapida) ease, color var(--zf-rapida) ease, transform var(--zf-rapida) var(--zf-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app .modal-close:hover {
+    background: var(--zf-hover);
+    color: var(--zf-texto);
+  }
+}
+
+.app .modal-client-info {
+  border: 1px solid var(--zf-borde);
+  border-radius: var(--zf-radio-tarjeta);
+  background: var(--zf-superficie-2);
+}
+
+.app .modal-client-info span {
+  color: var(--zf-texto-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.app .modal-actions {
+  gap: 12px;
+}
+
+.app :is(.modal-cancel-button, .modal-delete-button, .modal-primary-button) {
+  min-height: 44px;
+}
+
+.app .renewal-note-precio {
+  color: var(--zf-amarillo-tinta);
+}
+
+.logout-modal h3 {
+  color: var(--zf-texto);
+}
+
+.logout-modal p {
+  color: var(--zf-texto-3);
+}
+
+/* ── Mensajes: errores, avisos, vacíos y carga ──────────────────────────── */
+.app .cloud-error {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid rgba(180, 35, 24, 0.25);
+  border-radius: var(--zf-radio-tarjeta);
+  background: var(--zf-error-fondo);
+  color: var(--zf-error);
+  font-weight: 500;
+  animation: zf-entrada var(--zf-media) var(--zf-ease-out) both;
+}
+
+.app :is(.content-card, .mediciones-pagina, .form-card) p[role="alert"],
+.app form > p[role="alert"] {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(180, 35, 24, 0.22);
+  border-radius: var(--zf-radio-control);
+  background: var(--zf-error-fondo);
+  color: var(--zf-error);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.app .mediciones-pagina > p[role="status"] {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid rgba(21, 115, 71, 0.22);
+  border-radius: var(--zf-radio-control);
+  background: var(--zf-ok-fondo);
+  color: var(--zf-ok);
+  font-size: 13px;
+  font-weight: 500;
+  animation: zf-entrada var(--zf-media) var(--zf-ease-out) both;
+}
+
+.app .empty {
+  padding: 28px 16px;
+  border: 1px dashed var(--zf-borde-fuerte);
+  border-radius: var(--zf-radio-tarjeta);
+  color: var(--zf-texto-3);
+  font-size: 13px;
+}
+
+.auth-loading {
+  display: flex;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #f5f5f4;
+  color: #6f6b67;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.auth-loading::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(23, 23, 23, 0.15);
+  border-top-color: #f5c400;
+  border-radius: 50%;
+  animation: zf-girar 700ms linear infinite;
+}
+
+/* ── Promoción ──────────────────────────────────────────────────────────── */
+.tarjeta-promocion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 20px;
+  padding: 20px 24px;
+  border: 1px solid var(--zf-borde);
+  border-radius: var(--zf-radio-panel);
+  background: var(--zf-superficie);
+  box-shadow: var(--zf-sombra-1);
+  animation: zf-entrada var(--zf-modal) var(--zf-ease-out) both;
+}
+
+.tarjeta-promocion-marca {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--zf-amarillo);
+  color: var(--zf-sobre-amarillo);
+}
+
+.tarjeta-promocion-cuerpo {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tarjeta-promocion-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.tarjeta-promocion-titulo h3 {
+  margin: 0;
+  color: var(--zf-texto);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.tarjeta-promocion-texto {
+  color: var(--zf-texto);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tarjeta-promocion-vigencia {
+  color: var(--zf-texto-3);
+  font-size: 13px;
+}
+
+.tarjeta-promocion-beneficios {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tarjeta-promocion-beneficios li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--zf-texto);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tarjeta-promocion-beneficios svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--zf-amarillo-tinta);
+}
+
+.tarjeta-promocion-beneficios p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.tarjeta-promocion-beneficios span {
+  color: var(--zf-texto-3);
+  font-weight: 400;
+}
+
+.tarjeta-promocion-metricas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--zf-borde);
+}
+
+.tarjeta-promocion-metricas div {
+  display: grid;
+  gap: 2px;
+}
+
+.tarjeta-promocion-metricas dt {
+  color: var(--zf-texto-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tarjeta-promocion-metricas dd {
+  margin: 0;
+  color: var(--zf-texto);
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tarjeta-promocion-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.tarjeta-promocion-compacta {
+  padding: 16px 20px;
+  border-color: rgba(245, 196, 0, 0.55);
+  background: var(--zf-amarillo-suave);
+  box-shadow: none;
+}
+
+.tarjeta-promocion-compacta .tarjeta-promocion-marca {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.promo-inscritos {
+  margin-top: 12px;
+}
+
+.promo-inscritos summary,
+.mediciones-gratis-usadas summary {
+  width: fit-content;
+  color: var(--zf-texto-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.promo-inscritos ul,
+.mediciones-gratis-usadas ul {
+  display: grid;
+  gap: 2px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.promo-inscritos li,
+.mediciones-gratis-usadas li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--zf-borde);
+  font-size: 13px;
+}
+
+.promo-inscritos li span:not(.etiqueta-estado),
+.mediciones-gratis-usadas li span {
+  color: var(--zf-texto-3);
+}
+
+.promo-inscritos li .etiqueta-estado {
+  margin-left: auto;
+}
+
+/* ── Mediciones gratis ──────────────────────────────────────────────────── */
+.mediciones-gratis-encabezado {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.mediciones-gratis-icono {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--zf-amarillo-suave);
+  color: var(--zf-amarillo-tinta);
+}
+
+.mediciones-gratis-encabezado p {
+  margin-top: 2px;
+  color: var(--zf-texto-3);
+  font-size: 13px;
+}
+
+.mediciones-gratis-lista {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mediciones-gratis-lista li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--zf-borde);
+}
+
+.mediciones-gratis-lista li > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mediciones-gratis-lista li span {
+  color: var(--zf-texto-3);
+  font-size: 12px;
+}
+
+.mediciones-gratis-usadas {
+  margin-top: 12px;
+}
+
+.mediciones-beneficio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(245, 196, 0, 0.55);
+  border-radius: var(--zf-radio-tarjeta);
+  background: var(--zf-amarillo-suave);
+  color: var(--zf-texto);
+}
+
+.mediciones-beneficio > svg {
+  flex-shrink: 0;
+  color: var(--zf-amarillo-tinta);
+}
+
+.mediciones-beneficio div {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+
+.mediciones-beneficio span {
+  color: var(--zf-texto-2);
+  font-size: 12px;
+}
+
+/* Recepción (instructores) */
+.pi-pantalla .pi-promocion {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid rgba(245, 196, 0, 0.6);
+  border-radius: 12px;
+  background: var(--zf-amarillo-suave);
+  color: var(--pi-texto, var(--zf-texto));
+}
+
+.pi-pantalla .pi-promocion span {
+  font-size: 14px;
+}
+
+/* ── Notificaciones de confirmación ─────────────────────────────────────── */
+.notificaciones {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 20000;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.notificacion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(380px, calc(100vw - 32px));
+  padding: 12px 16px 12px 12px;
+  border-radius: 12px;
+  background: #171717;
+  color: #fafafa;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(12px) scale(0.98);
+  transition: opacity var(--zf-modal, 240ms) var(--zf-ease-out, ease-out), transform var(--zf-modal, 240ms) var(--zf-ease-out, ease-out);
+}
+
+.notificacion[data-estado="visible"] {
+  opacity: 1;
+  transform: none;
+}
+
+.notificacion[data-estado="saliendo"] {
+  opacity: 0;
+  transform: translateY(8px);
+  transition-duration: 180ms;
+}
+
+.notificacion-icono {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--zf-amarillo, #f5c400);
+  color: #141200;
+}
+
+/* ── Transición entre secciones ─────────────────────────────────────────── */
+.app .vista-seccion {
+  animation: zf-entrada var(--zf-modal) var(--zf-ease-out) both;
+}
+
+.app .vista-seccion .stats > * {
+  animation: zf-entrada var(--zf-modal) var(--zf-ease-out) both;
+}
+
+.app .vista-seccion .stats > :nth-child(2) { animation-delay: 40ms; }
+.app .vista-seccion .stats > :nth-child(3) { animation-delay: 80ms; }
+.app .vista-seccion .stats > :nth-child(4) { animation-delay: 120ms; }
+
+.app .form-card {
+  animation: zf-entrada var(--zf-modal) var(--zf-ease-out) both;
+}
+
+/* ── Inicio de sesión ───────────────────────────────────────────────────── */
+.login-card {
+  border-radius: var(--zf-radio-panel);
+  box-shadow: var(--zf-sombra-flotante);
+  animation: zf-ventana 320ms var(--zf-ease-out) both;
+}
+
+.login-card label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ── Animaciones ────────────────────────────────────────────────────────── */
+@keyframes zf-entrada {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes zf-desplegar {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes zf-velo {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes zf-ventana {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes zf-hoja {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+
+@keyframes zf-girar {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes zf-solo-opacidad {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ── Pantallas medianas y pequeñas ──────────────────────────────────────── */
+@media (max-width: 700px) {
+  /* Menú lateral como cajón: curva tipo iOS, sale del borde izquierdo. */
+  .app .sidebar {
+    padding-top: max(28px, env(safe-area-inset-top));
+    transition: transform 320ms var(--zf-ease-drawer), box-shadow 320ms ease;
+  }
+
+  .app .mobile-menu-button {
+    border-color: var(--zf-borde-fuerte);
+    border-radius: var(--zf-radio-control);
+    background: var(--zf-superficie);
+    color: var(--zf-texto);
+    transition: transform var(--zf-rapida) var(--zf-ease-out), background-color var(--zf-media) ease;
+  }
+
+  .app .mobile-menu-button:active {
+    transform: scale(0.95);
+  }
+}
+
+@media (max-width: 1100px) {
+  .app .main {
+    padding: 24px 24px 48px;
+  }
+}
+
+@media (max-width: 760px) {
+  .app .main {
+    padding: 16px 16px calc(40px + env(safe-area-inset-bottom));
+  }
+
+  .app .topbar {
+    margin-bottom: 20px;
+  }
+
+  .app .topbar h1 {
+    font-size: 19px;
+  }
+
+  .app .content-card {
+    padding: 18px 16px;
+    border-radius: var(--zf-radio-tarjeta);
+  }
+
+  .app .section-actions {
+    align-items: stretch;
+  }
+
+  .app .section-actions > .primary-button {
+    width: 100%;
+  }
+
+  .app .welcome {
+    padding: 20px;
+  }
+
+  .app .stat-card {
+    padding: 16px;
+  }
+
+  .app .stat-card h2 {
+    font-size: 24px;
+  }
+
+  .app .form-buttons {
+    flex-direction: column-reverse;
+  }
+
+  .app .form-buttons > button {
+    width: 100%;
+  }
+
+  /* La primera columna queda fija al desplazar la tabla de lado. */
+  .app :is(.table-container, .promo-table-container) :is(th, td):first-child:not([colspan]) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--zf-superficie);
+    box-shadow: 1px 0 0 var(--zf-borde);
+  }
+
+  .app .promo-row-expanded td:first-child:not([colspan]) {
+    background: var(--zf-superficie-2);
+  }
+
+  .tarjeta-promocion {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 16px;
+  }
+
+  .tarjeta-promocion-acciones {
+    grid-column: 1 / -1;
+    justify-content: stretch;
+  }
+
+  .tarjeta-promocion-acciones > button {
+    flex: 1;
+  }
+
+  .mediciones-gratis-lista li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .campo-interruptor {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Ventanas como hoja inferior: más fáciles de alcanzar con el pulgar. */
+  .app .modal-overlay,
+  .logout-modal-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .app .confirmation-modal,
+  .logout-modal {
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    padding: 24px 20px calc(20px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+    border-bottom: none;
+    animation: zf-hoja 320ms var(--zf-ease-drawer) both;
+  }
+
+  .app .modal-actions,
+  .logout-modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .notificaciones {
+    left: 16px;
+    right: 16px;
+    justify-items: center;
+  }
+}
+
+/* ── Movimiento reducido: sin desplazamientos, solo cambios de opacidad ─── */
+@media (prefers-reduced-motion: reduce) {
+  .app :is(.vista-seccion, .vista-seccion .stats > *, .form-card, .cloud-error, .precio-especial-campo,
+    .promo-details-row td, .custom-select-options, .calendar-popup, .confirmation-modal, .modal-overlay),
+  .app .mediciones-pagina > p[role="status"],
+  .tarjeta-promocion,
+  .logout-modal,
+  .logout-modal-overlay,
+  .login-card,
+  .pi-pantalla :is(.pi-modal, .pi-modal-fondo) {
+    animation-name: zf-solo-opacidad;
+    animation-duration: 150ms;
+    animation-delay: 0ms;
+  }
+
+  .app :is(.primary-button, .cancel-button, .modal-primary-button, .modal-cancel-button, .modal-delete-button,
+    .promo-edit-expanded, .promo-delete-expanded, .delete-client-button, .whatsapp-button, .theme-toggle,
+    .logout-button, .modal-close, .custom-select-trigger, .boton-enlace):active,
+  .app .sidebar nav button:active,
+  .login-card button[type="submit"]:active,
+  .pi-pantalla .pi-boton:active {
+    transform: none;
+  }
+
+  .app .switch-slider::before,
+  .app :is(.select-chevron, .promo-expand-icon) {
+    transition-duration: 0ms;
+  }
+
+  .notificacion {
+    transform: none;
+    transition-property: opacity;
+  }
+
+  .app .sidebar {
+    transition-duration: 0ms;
+  }
+
+  .auth-loading::before {
+    animation-duration: 1600ms;
+  }
+}

@@ -401,12 +401,12 @@ function GestionEmpleados() {
             <table>
               <thead>
                 <tr>
-                  <th>INSTRUCTOR</th>
-                  <th>USUARIO</th>
-                  <th>CONTACTO</th>
-                  <th>CREADA</th>
-                  <th>ESTADO</th>
-                  <th>ACCIONES</th>
+                  <th>Instructor</th>
+                  <th>Usuario</th>
+                  <th>Contacto</th>
+                  <th>Creada</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>

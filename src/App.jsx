@@ -4,6 +4,14 @@ import { TareasInicio } from './EntradasPendientes'
 import CierreEfectivo from './CierreEfectivo'
 import FamiliasClientes from './FamiliasClientes'
 import { tipoPaqueteNavidad, precioNavidad, promocionDisponible, registrarPaquete } from './promocionNavidad'
+import {
+  CUOTA_INSCRIPCION, PRECIO_MENSUAL, PRECIO_QUINCENAL, TIPO_PROMOCION_INSCRIPCION,
+  asegurarPromocionesSistema, calcularImporteMembresia, esPromocionInscripcion, estadoVigencia,
+  fechaGuatemala, precioEspecialDe, promocionInscripcionVigente, registroPromocionInscripcion,
+  validarPrecioEspecial
+} from './reglasPrecios'
+import { TarjetaPromocion, Notificaciones } from './ComponentesUI'
+import { useNotificaciones } from './useNotificaciones'
 import Mediciones from './Mediciones'
 import CorteCaja from './CorteCaja'
 import { cargarReporteMensual, cargarVentasCajaDelMes, resumirAsistencia } from './datosReporteMensual'
@@ -153,11 +161,13 @@ function formatearNumeroRecibo(numero) {
 }
 
 function obtenerConceptoRecibo(registro) {
+  const inscripcion = registro.promocionInscripcion && Number(registro.promocionInscripcion.cuotaCobrada ?? 0) === 0
+    ? 'Inscripción gratis + ' : 'Inscripción + '
   if (registro.tipo === tipoPaqueteNavidad) {
-    return `${registro.incluyeInscripcion ? 'Inscripción + ' : ''}Paquete navideño · 3 meses · 20 % de descuento`
+    return `${registro.incluyeInscripcion ? inscripcion : ''}Paquete navideño · 3 meses · 20 % de descuento`
   }
   if (registro.incluyeInscripcion) {
-    return `Inscripción + ${registro.tipo === 'Quincenal' ? 'Quincena' : 'Mensualidad'}`
+    return `${inscripcion}${registro.tipo === 'Quincenal' ? 'Quincena' : 'Mensualidad'}`
   }
   if (registro.tipo === 'Quincenal') return 'Quincena'
   if (registro.tipo === 'Mensual') return 'Mensualidad'
@@ -787,7 +797,7 @@ const [mesGenerado, setMesGenerado] = useState('')
   const [clienteExpandido, setClienteExpandido] = useState(null)
   const [clienteEditando, setClienteEditando] = useState(null)
 const [cobrarInscripcion, setCobrarInscripcion] = useState(false)
-  const [promociones, setPromociones] = useState([
+  const [promociones, setPromociones] = useState(() => asegurarPromocionesSistema([
     {
       id: 1,
       nombre: 'Estudiantes',
@@ -796,7 +806,10 @@ const [cobrarInscripcion, setCobrarInscripcion] = useState(false)
       fechaFin: '2026-12-31',
       aplicaA: 'Mensual'
     }
-  ])
+  ]))
+  const { notificaciones, notificar } = useNotificaciones()
+  const [fechaLargaHoy] = useState(() => new Intl.DateTimeFormat('es-GT', { dateStyle: 'full', timeZone: 'America/Guatemala' }).format(new Date()))
+  const [beneficiosMedicion, setBeneficiosMedicion] = useState([])
 
   const [promocionExpandida, setPromocionExpandida] = useState(null)
   const [mostrarFormularioPromo, setMostrarFormularioPromo] = useState(false)
@@ -865,7 +878,7 @@ useEffect(() => {
 
     if (data) {
       setClientes(Array.isArray(data.clientes) ? data.clientes : [])
-      setPromociones(Array.isArray(data.promociones) ? data.promociones : [])
+      setPromociones(asegurarPromocionesSistema(Array.isArray(data.promociones) ? data.promociones : []))
       setConfiguracionAvisos(
         base => base.map(aviso => (data.configuracion_avisos || []).find(item => item.diasAntes === aviso.diasAntes) || aviso)
       )
@@ -968,6 +981,18 @@ useEffect(() => {
   const paqueteAlta = altaNavidena && formulario.fechaInicio
     ? registrarPaquete(null, promocionSeleccionada, formulario.fechaInicio) : null
   const fechaVencimiento = paqueteAlta?.fechaFin ?? calcularVencimiento(formulario.fechaInicio, formulario.tipo)
+
+  // Promoción de inscripción (p. ej. Promoción de Enero): solo para personas nuevas,
+  // según la fecha de inscripción registrada.
+  const promocionInscripcionAlta = !clienteEditando
+    ? promocionInscripcionVigente(promociones, formulario.fechaInicio) : null
+  const cuotaInscripcionAlta = clienteEditando ? 0
+    : promocionInscripcionAlta ? Number(promocionInscripcionAlta.precio ?? 0)
+    : cobrarInscripcion ? CUOTA_INSCRIPCION : 0
+  const validacionPrecioEspecial = formulario.precioEspecialActivo
+    ? validarPrecioEspecial(formulario.precioEspecial) : { valido: true }
+  const promocionVisibleInicio = promociones.find(promo => esPromocionInscripcion(promo)
+    && ['Activa', 'Próximamente'].includes(estadoVigencia(promo, fechaGuatemala())))
 
   useEffect(() => {
     const registro = registrosVentas.find(item => item.fecha === fechaVenta)
@@ -1131,9 +1156,15 @@ useEffect(() => {
     ? registrarPaquete(clienteRenovando, promocionRenovacion, formularioRenovacion.fechaPago || obtenerFecha()) : null
   const fechaInicioRenovacion = paqueteRenovacion?.fechaInicio ?? inicioRenovacionNormal
 
-  const precioRenovacion = promocionRenovacion
-    ? (renovacionNavidena ? precioNavidad : promocionRenovacion.precio)
-    : formularioRenovacion.tipo === 'Mensual' ? '200' : '125'
+  // La promoción reemplaza la tarifa (también el precio especial); nunca se acumulan.
+  const calculoRenovacion = calcularImporteMembresia({
+    tipo: formularioRenovacion.tipo,
+    cliente: clienteRenovando,
+    precioPromocion: promocionRenovacion
+      ? (renovacionNavidena ? precioNavidad : promocionRenovacion.precio) : null
+  })
+  const precioRenovacion = String(calculoRenovacion.importe)
+  const precioEspecialRenovando = clienteRenovando ? precioEspecialDe(clienteRenovando) : null
 
   const fechaFinRenovacion = paqueteRenovacion?.fechaFin ?? cicloMensual?.fechaFin ?? calcularVencimiento(
     fechaInicioRenovacion,
@@ -1201,6 +1232,24 @@ useEffect(() => {
     window.addEventListener('focus', actualizarRecepcion)
     return () => { vigente = false; clearInterval(timer); window.removeEventListener('focus', actualizarRecepcion) }
   }, [datosCargados, user.id, recepcionRevision])
+
+  const [errorBeneficios, setErrorBeneficios] = useState('')
+  useEffect(() => {
+    if (!datosCargados || !['Inicio', 'Promociones', 'Clientes'].includes(seccion)) return
+    let vigente = true
+    supabase.rpc('beneficios_medicion').then(({ data, error }) => {
+      if (!vigente) return
+      if (error) {
+        setErrorBeneficios(error.code === 'PGRST202'
+          ? 'Aplica en Supabase la actualización de la Promoción de Enero para ver las mediciones gratis.'
+          : 'No se pudieron consultar las mediciones gratis.')
+        return
+      }
+      setErrorBeneficios('')
+      setBeneficiosMedicion(data || [])
+    })
+    return () => { vigente = false }
+  }, [datosCargados, seccion])
 
   async function guardarPromocionHistorial(evento) {
     evento.preventDefault()
@@ -1686,7 +1735,10 @@ const nombreMesReporte = mesGenerado
       tipo: cliente.tipo,
       precio: String(cliente.precio || (cliente.tipo === 'Mensual' ? '200' : '125')),
       metodoPago: cliente.metodoPago || 'Efectivo',
-      promocion: cliente.promocion || ''
+      promocion: cliente.promocion || '',
+      precioEspecialActivo: cliente.precioEspecialActivo === true,
+      precioEspecial: cliente.precioEspecial !== undefined && cliente.precioEspecial !== null
+        ? String(cliente.precioEspecial) : ''
     })
 
     setClienteEditando(cliente.id)
@@ -1763,10 +1815,32 @@ const nombreMesReporte = mesGenerado
       return
     }
 
+    if (clienteEditando && !validacionPrecioEspecial.valido) {
+      setAviso({ tipo: 'fecha', titulo: 'Revisa el precio especial', mensaje: validacionPrecioEspecial.error })
+      return
+    }
+
+    // El precio especial vive en la ficha y solo afecta cobros futuros:
+    // el historial de pagos conserva el monto que realmente se cobró.
+    const camposPrecioEspecial = fichaActual ? (formulario.precioEspecialActivo
+      ? {
+          precioEspecialActivo: true,
+          precioEspecial: validacionPrecioEspecial.monto,
+          precioEspecialDesde: fichaActual.precioEspecialActivo === true && Number(fichaActual.precioEspecial) === validacionPrecioEspecial.monto
+            ? fichaActual.precioEspecialDesde || obtenerFecha() : obtenerFecha()
+        }
+      : { precioEspecialActivo: false }) : {}
+    const mensajePrecioEspecial = !fichaActual ? ''
+      : formulario.precioEspecialActivo
+        ? (fichaActual.precioEspecialActivo === true && Number(fichaActual.precioEspecial) === validacionPrecioEspecial.monto
+          ? 'Cambios guardados' : `Precio especial guardado · Q${validacionPrecioEspecial.monto.toFixed(2)}`)
+        : fichaActual.precioEspecialActivo === true ? 'Precio especial desactivado · vuelve a la tarifa habitual' : 'Cambios guardados'
+
     if (editandoPaquete) {
       setClientes(actuales => actuales.map(cliente => cliente.id === clienteEditando
-        ? { ...cliente, nombre, telefono: telefonoLimpio } : cliente))
+        ? { ...cliente, nombre, telefono: telefonoLimpio, ...camposPrecioEspecial } : cliente))
       cancelarEdicionCliente()
+      notificar(mensajePrecioEspecial)
       return
     }
 
@@ -1784,6 +1858,17 @@ const nombreMesReporte = mesGenerado
       setClientes(actuales =>
         actuales.map(cliente => {
           if (cliente.id !== clienteEditando) return cliente
+
+          // Si no cambió ningún dato de la membresía (por ejemplo, solo se activó el
+          // precio especial), el último pago del historial queda intacto.
+          const cambioMembresia = formulario.fechaInicio !== cliente.fechaInicio
+            || formulario.tipo !== cliente.tipo
+            || formulario.metodoPago !== (cliente.metodoPago || 'Efectivo')
+            || (promocionSeleccionada?.nombre || '') !== (cliente.promocion || '')
+            || String(precioFinal) !== String(cliente.precio || (cliente.tipo === 'Mensual' ? PRECIO_MENSUAL : PRECIO_QUINCENAL))
+          if (!cambioMembresia) {
+            return { ...cliente, nombre, telefono: telefonoLimpio, ...camposPrecioEspecial }
+          }
 
           const historial = obtenerHistorial(cliente)
           const ultimo = historial.at(-1)
@@ -1818,15 +1903,18 @@ const nombreMesReporte = mesGenerado
             metodoPago: formulario.metodoPago,
             promocion: promocionSeleccionada?.nombre || '',
             vencimiento: nuevoVencimiento,
-            historialMembresias: historialActualizado
+            historialMembresias: historialActualizado,
+            ...camposPrecioEspecial
           }
         })
       )
 
       cancelarEdicionCliente()
+      notificar(mensajePrecioEspecial)
       return
     }
-    const precioCobrado = Number(precioFinal) + (cobrarInscripcion ? 50 : 0)
+    const promocionInscripcion = registroPromocionInscripcion(promocionInscripcionAlta, formulario.fechaInicio)
+    const precioCobrado = Number(precioFinal) + cuotaInscripcionAlta
     const registroInicial = {
       id: Date.now() + 1,
       numeroRecibo: obtenerSiguienteNumeroRecibo(clientes),
@@ -1839,7 +1927,8 @@ const nombreMesReporte = mesGenerado
       promocion: promocionSeleccionada?.nombre || '',
       fechaPago: formulario.fechaInicio,
       fechaRegistro: obtenerFecha(),
-      incluyeInscripcion: cobrarInscripcion,
+      incluyeInscripcion: Boolean(promocionInscripcion) || cobrarInscripcion,
+      ...(promocionInscripcion && { promocionInscripcion, cuotaInscripcion: cuotaInscripcionAlta }),
       modalidad: 'Inscripción inicial',
       ...paqueteAlta
     }
@@ -1853,6 +1942,7 @@ const nombreMesReporte = mesGenerado
       telefono: telefonoLimpio,
       vencimiento: fechaVencimiento,
       ...(paqueteAlta ? { fechaInicio: paqueteAlta.fechaInicio, tipo: paqueteAlta.tipo } : {}),
+      ...(promocionInscripcion && { promocionInscripcion }),
       activo: true,
       recordatoriosEnviados: [],
       historialMembresias: [registroInicial]
@@ -2003,6 +2093,8 @@ const nombreMesReporte = mesGenerado
       tipo: formularioRenovacion.tipo,
       ...(!paqueteConfirmado && cicloMensual && { diaCobro: cicloMensual.diaCobro }),
       precio: precioRenovacion,
+      ...(calculoRenovacion.origen === 'especial' && { precioEspecial: calculoRenovacion.importe }),
+      ...(calculoRenovacion.precioEspecialOmitido !== null && { precioEspecialOmitido: calculoRenovacion.precioEspecialOmitido }),
       metodoPago: formularioRenovacion.metodoPago,
       promocion: promocionRenovacion?.nombre || '',
       fechaPago: fechaPagoSeleccionada,
@@ -2160,12 +2252,37 @@ const nombreMesReporte = mesGenerado
       return
     }
 
+    const esInscripcion = formularioPromo.aplicaA === TIPO_PROMOCION_INSCRIPCION
+    if (esInscripcion) {
+      const precioInscripcion = Number(formularioPromo.precio || 0)
+      const dias = Number(formularioPromo.diasMedicion)
+      if (!formularioPromo.fechaInicio || !formularioPromo.fechaFin) {
+        setAviso({ tipo: 'fecha', titulo: 'Faltan las fechas', mensaje: 'Indica la fecha de inicio y de finalización de la promoción.' })
+        return
+      }
+      if (!Number.isFinite(precioInscripcion) || precioInscripcion < 0 || precioInscripcion > CUOTA_INSCRIPCION) {
+        setAviso({ tipo: 'fecha', titulo: 'Revisa el precio', mensaje: `La inscripción promocional debe estar entre Q0 y Q${CUOTA_INSCRIPCION}.` })
+        return
+      }
+      if (formularioPromo.medicionGratis && (!Number.isInteger(dias) || dias < 1 || dias > 365)) {
+        setAviso({ tipo: 'fecha', titulo: 'Revisa la vigencia', mensaje: 'Indica entre 1 y 365 días para usar la medición gratis.' })
+        return
+      }
+    }
+
+    const { medicionGratis, ...camposPromo } = formularioPromo
     const datos = {
-      ...formularioPromo,
+      ...camposPromo,
       nombre: formularioPromo.nombre.trim(),
-      precio: formularioPromo.aplicaA === tipoPaqueteNavidad ? precioNavidad : String(Number(formularioPromo.precio)),
+      precio: formularioPromo.aplicaA === tipoPaqueteNavidad ? precioNavidad : String(Number(formularioPromo.precio || 0)),
       ...(formularioPromo.aplicaA === tipoPaqueteNavidad
-        ? { fechaInicio: '', fechaFin: '', activa: formularioPromo.activa !== false } : {})
+        ? { fechaInicio: '', fechaFin: '', activa: formularioPromo.activa !== false } : {}),
+      ...(esInscripcion ? {
+        activa: formularioPromo.activa !== false,
+        beneficios: { inscripcionGratis: Number(formularioPromo.precio || 0) === 0, medicionGratis: Boolean(medicionGratis) },
+        elegibilidadMedicion: 'nuevos',
+        diasMedicion: Number(formularioPromo.diasMedicion) || 60
+      } : {})
     }
 
     if (promocionEditando) {
@@ -2182,6 +2299,7 @@ const nombreMesReporte = mesGenerado
     setPromocionEditando(null)
     setMostrarFormularioPromo(false)
     setPromocionExpandida(null)
+    notificar(promocionEditando ? 'Promoción actualizada' : 'Promoción guardada')
   }
 
   function editarPromocion(promo) {
@@ -2191,7 +2309,12 @@ const nombreMesReporte = mesGenerado
       fechaInicio: promo.fechaInicio,
       fechaFin: promo.fechaFin,
       aplicaA: promo.aplicaA,
-      activa: promo.activa
+      activa: promo.activa,
+      ...(esPromocionInscripcion(promo) && {
+        medicionGratis: promo.beneficios?.medicionGratis === true,
+        diasMedicion: String(promo.diasMedicion ?? 60),
+        descripcion: promo.descripcion || ''
+      })
     })
     setPromocionEditando(promo.id)
     setMostrarFormularioPromo(true)
@@ -2281,12 +2404,14 @@ const nombreMesReporte = mesGenerado
   }
 
   function cambiarDisponibilidadNavidad(id) {
-    setPromociones(actuales => actuales.map(promo => promo.id === id && promo.aplicaA === tipoPaqueteNavidad
+    setPromociones(actuales => actuales.map(promo => promo.id === id
+      && (promo.aplicaA === tipoPaqueteNavidad || esPromocionInscripcion(promo))
       ? { ...promo, activa: promo.activa === false } : promo))
   }
 
   function estadoPromocion(promo) {
     if (promo.aplicaA === tipoPaqueteNavidad) return promo.activa === false ? 'Desactivada' : 'Activa'
+    if (esPromocionInscripcion(promo)) return estadoVigencia(promo, fechaGuatemala())
     const hoy = obtenerFecha()
     if (hoy < promo.fechaInicio) return 'Próximamente'
     if (hoy > promo.fechaFin) return 'Vencida'
@@ -2439,7 +2564,7 @@ const nombreMesReporte = mesGenerado
           <small>Donde empieza tu cambio</small>
         </div>
 
-        <p className="menu-title">MENÚ PRINCIPAL</p>
+        <p className="menu-title">Menú principal</p>
 
         <nav>
           {menu.filter(item => item.nombre !== 'Corte de caja' || puedeUsarCorte).map(item => {
@@ -2503,16 +2628,23 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
         {errorDatos && <div className="cloud-error" role="alert">{errorDatos}</div>}
 
+        <div key={seccion} className="vista-seccion">
+
         {/* INICIO */}
         {seccion === 'Inicio' && (
           <>
             <div className="welcome">
               <div>
-                <h2>¡Bienvenido a Zona Fitness Club!</h2>
-                <p>Este es el resumen de tu gimnasio.</p>
+                <h2>Resumen del gimnasio</h2>
+                <p>{fechaLargaHoy}</p>
               </div>
-              <span>● SISTEMA LOCAL</span>
+              <span className="welcome-estado">{clientesActivos.filter(cliente => cliente.activo !== false).length} membresías vigentes</span>
             </div>
+
+            {promocionVisibleInicio && (
+              <TarjetaPromocion promocion={promocionVisibleInicio} estado={estadoPromocion(promocionVisibleInicio)}
+                acciones={<button type="button" className="cancel-button" onClick={() => abrirSeccion('Promociones')}>Ver detalle</button>} />
+            )}
 
             <TareasInicio puedeEditarPendiente={user.id === '957283e7-1a4b-46b9-a1dd-81b941b10a92'} clientes={fichasClientes} SelectorFecha={SelectorFecha} SelectorOpcion={SelectorOpcion}
               alCompletar={ficha => setClientes(prev => prev.some(c => String(c.id) === String(ficha.id)) ? prev : [...prev,ficha])} avisos={fichasClientes.filter(c => obtenerAvisoPendiente(c)).length} recibos={errorRecibosRecepcion ? null : recibosRecepcion.length} />
@@ -2606,25 +2738,25 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
             <div className="stats">
               <div className="stat-card">
-                <p>CLIENTES REGISTRADOS</p>
+                <p>Clientes registrados</p>
                 <h2>{clientesDirectorio.length}</h2>
                 <small>Total de clientes</small>
               </div>
 
               <div className="stat-card">
-                <p>MEMBRESÍAS ACTIVAS</p>
+                <p>Membresías activas</p>
                 <h2>{clientesActivos.filter(cliente => cliente.activo !== false).length}</h2>
                 <small>Clientes vigentes</small>
               </div>
 
               <div className="stat-card">
-                <p>MEMBRESÍAS VENCIDAS</p>
+                <p>Membresías vencidas</p>
                 <h2>{clientesVencidos.filter(cliente => cliente.activo !== false).length}</h2>
                 <small>Requieren renovación</small>
               </div>
 
               <div className="stat-card">
-                <p>INGRESOS DEL MES</p>
+                <p>Ingresos del mes</p>
                 <h2>Q{ingresosMesTotal.toFixed(2)}</h2>
                 <small>Membresías Q{(ingresosMes + ingresosMembresiasCajaMesActual).toFixed(2)} · Ventas Q{ingresosVentasDiariasMes.toFixed(2)}</small>
               </div>
@@ -2687,6 +2819,10 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
             <FamiliasClientes clientes={clientesDirectorio} familias={familias} error={errorFamilias}
               alSolicitarEliminar={solicitarEliminarFamilia} alGuardar={familia => setFamilias(actuales => [...actuales.filter(item => item.id !== familia.id), familia])} />
+
+            {mostrarFormulario && !clienteEditando && promocionVisibleInicio && (
+              <TarjetaPromocion promocion={promocionVisibleInicio} estado={estadoPromocion(promocionVisibleInicio)} compacta />
+            )}
 
             {mostrarFormulario && (
               <div className="content-card form-card">
@@ -2795,28 +2931,34 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                       <input type="text" value={`Q${Number(precioFinal).toFixed(2)}`} readOnly />
                     </label>
 
-{!clienteEditando && (
-  <label className="inscripcion-option">
-    <span>Inscripción inicial</span>
-    <div>
-      <input
-        type="checkbox"
-        checked={cobrarInscripcion}
-        onChange={e => setCobrarInscripcion(e.target.checked)}
-      />
-      Agregar Q50 de inscripción
-    </div>
-  </label>
-)}
+                    {!clienteEditando && (promocionInscripcionAlta ? (
+                      <div className="inscripcion-promocion" role="status">
+                        <span>Inscripción inicial</span>
+                        <strong>Q{cuotaInscripcionAlta.toFixed(2)} <s>Q{CUOTA_INSCRIPCION.toFixed(2)}</s></strong>
+                        <small>{promocionInscripcionAlta.nombre}{promocionInscripcionAlta.beneficios?.medicionGratis ? ' · incluye medición corporal gratis' : ''}</small>
+                      </div>
+                    ) : (
+                      <label className="inscripcion-option">
+                        <span>Inscripción inicial</span>
+                        <div>
+                          <input
+                            type="checkbox"
+                            checked={cobrarInscripcion}
+                            onChange={e => setCobrarInscripcion(e.target.checked)}
+                          />
+                          Agregar Q{CUOTA_INSCRIPCION} de inscripción
+                        </div>
+                      </label>
+                    ))}
 
-<label>
-  Total a cobrar
-  <input
-    type="text"
-    value={`Q${(Number(precioFinal) + (!clienteEditando && cobrarInscripcion ? 50 : 0)).toFixed(2)}`}
-    readOnly
-  />
-</label>
+                    <label>
+                      Total a cobrar
+                      <input
+                        type="text"
+                        value={`Q${(Number(precioFinal) + cuotaInscripcionAlta).toFixed(2)}`}
+                        readOnly
+                      />
+                    </label>
 
                     <label>
                       Método de pago
@@ -2833,6 +2975,57 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                     </label>
                     </>}
                   </fieldset>
+
+                  {clienteEditando && (
+                    <section className={`precio-especial ${formulario.precioEspecialActivo ? 'precio-especial-activo' : ''}`} aria-labelledby="precio-especial-titulo">
+                      <div className="campo-interruptor">
+                        <div>
+                          <span className="campo-interruptor-titulo" id="precio-especial-titulo">Precio especial de membresía</span>
+                          <span className="campo-interruptor-ayuda">
+                            {formulario.precioEspecialActivo
+                              ? `Reemplaza la mensualidad habitual de Q${PRECIO_MENSUAL} en las próximas renovaciones mensuales`
+                              : `Usa la tarifa habitual: mensual Q${PRECIO_MENSUAL}, quincenal Q${PRECIO_QUINCENAL}`}
+                          </span>
+                        </div>
+                        <label className="switch-control">
+                          <input
+                            type="checkbox"
+                            role="switch"
+                            aria-checked={Boolean(formulario.precioEspecialActivo)}
+                            aria-labelledby="precio-especial-titulo"
+                            checked={Boolean(formulario.precioEspecialActivo)}
+                            onChange={e => setFormulario(actual => ({ ...actual, precioEspecialActivo: e.target.checked }))}
+                          />
+                          <span className="switch-slider" />
+                        </label>
+                      </div>
+                      {formulario.precioEspecialActivo && (
+                        <div className="precio-especial-campo">
+                          <label>
+                            Precio especial
+                            <span className="campo-moneda">
+                              <span aria-hidden="true">Q</span>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                autoComplete="off"
+                                placeholder="150.00"
+                                value={formulario.precioEspecial ?? ''}
+                                aria-invalid={!validacionPrecioEspecial.valido}
+                                aria-describedby="precio-especial-mensaje"
+                                onChange={e => setFormulario(actual => ({ ...actual, precioEspecial: e.target.value.replace(/[^0-9.,]/g, '').slice(0, 9) }))}
+                              />
+                            </span>
+                          </label>
+                          <p id="precio-especial-mensaje" className={validacionPrecioEspecial.valido ? 'campo-ayuda' : 'campo-error'}>
+                            {validacionPrecioEspecial.valido
+                              ? `Se cobrará Q${validacionPrecioEspecial.monto.toFixed(2)} en lugar de Q${PRECIO_MENSUAL}. Los pagos anteriores no cambian.`
+                              : validacionPrecioEspecial.error}
+                          </p>
+                        </div>
+                      )}
+                    </section>
+                  )}
 
                   <div className="form-buttons">
                     <button type="button" className="cancel-button" disabled={guardandoAltaFamiliar} onClick={cancelarEdicionCliente}>
@@ -2861,12 +3054,12 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                 <table>
                   <thead>
                     <tr>
-                      <th>CLIENTE</th>
-                      <th>TELÉFONO</th>
-                      <th>MEMBRESÍA</th>
-                      <th>VENCIMIENTO</th>
-                      <th>ESTADO</th>
-                      <th>ACCIONES</th>
+                      <th>Cliente</th>
+                      <th>Teléfono</th>
+                      <th>Membresía</th>
+                      <th>Vencimiento</th>
+                      <th>Estado</th>
+                      <th>Acciones</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2894,6 +3087,9 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                               {cliente.tipo}
                               {cliente.promocion && (
                                 <small className="client-promo-label">{cliente.promocion}</small>
+                              )}
+                              {precioEspecialDe(cliente) !== null && (
+                                <small className="client-promo-label etiqueta-precio-especial">Precio especial · Q{precioEspecialDe(cliente).toFixed(2)}</small>
                               )}
                             </td>
                             <td>{formatearFecha(cliente.vencimiento)}</td>
@@ -2962,22 +3158,22 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
             <div className="stats">
               <div className="stat-card">
-                <p>MEMBRESÍAS VIGENTES</p>
+                <p>Membresías vigentes</p>
                 <h2>{fichasClientes.filter(c => c.vencimiento >= obtenerFecha() && c.activo !== false).length}</h2>
                 <small>Clientes al día</small>
               </div>
               <div className="stat-card">
-                <p>MEMBRESÍAS VENCIDAS</p>
+                <p>Membresías vencidas</p>
                 <h2>{fichasClientes.filter(c => c.vencimiento < obtenerFecha() && c.activo !== false).length}</h2>
                 <small>Pendientes de renovación</small>
               </div>
               <div className="stat-card">
-                <p>CLIENTES INACTIVOS</p>
+                <p>Clientes inactivos</p>
                 <h2>{fichasClientes.filter(c => c.activo === false).length}</h2>
                 <small>Marcados como inactivos</small>
               </div>
               <div className="stat-card">
-                <p>TOTAL DE CLIENTES</p>
+                <p>Total de clientes</p>
                 <h2>{fichasClientes.length}</h2>
                 <small>Registros del gimnasio</small>
               </div>
@@ -3029,12 +3225,12 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                 <table>
                   <thead>
                     <tr>
-                      <th>CLIENTE</th>
-                      <th>MEMBRESÍA</th>
-                      <th>PRECIO</th>
-                      <th>VENCIMIENTO</th>
-                      <th>ESTADO</th>
-                      <th>ACCIONES</th>
+                      <th>Cliente</th>
+                      <th>Membresía</th>
+                      <th>Precio</th>
+                      <th>Vencimiento</th>
+                      <th>Estado</th>
+                      <th>Acciones</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -3111,10 +3307,10 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                                       <table style={{ minWidth: '500px' }}>
                                         <thead>
                                           <tr>
-                                            <th>MEMBRESÍA Y PERÍODO</th>
-                                            <th>FECHA DE PAGO</th>
-                                            <th>MÉTODO Y MODALIDAD</th>
-                                            <th>PRECIO</th>
+                                            <th>Membresía y período</th>
+                                            <th>Fecha de pago</th>
+                                            <th>Método y modalidad</th>
+                                            <th>Precio</th>
                                           </tr>
                                         </thead>
                                         <tbody>
@@ -3122,7 +3318,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                                             <tr key={registro.id || indice}>
                                               <td>
                                                 <strong>{registro.tipo}</strong>
-                                                {indice === 0 && <span className="latest-label">MÁS RECIENTE</span>}
+                                                {indice === 0 && <span className="latest-label">Más reciente</span>}
                                                 <br />
                                                 <small>
                                                   {formatearFecha(registro.fechaInicio)} al {formatearFecha(registro.fechaFin)}
@@ -3238,12 +3434,14 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                       />
                     </label>
                     <label>
-                      Precio promocional (Q)
+                      {formularioPromo.aplicaA === TIPO_PROMOCION_INSCRIPCION ? 'Precio de la inscripción (Q)' : 'Precio promocional (Q)'}
                       <input
                         type="number"
-                        min="1"
+                        inputMode="decimal"
+                        min={formularioPromo.aplicaA === TIPO_PROMOCION_INSCRIPCION ? '0' : '1'}
+                        max={formularioPromo.aplicaA === TIPO_PROMOCION_INSCRIPCION ? String(CUOTA_INSCRIPCION) : undefined}
                         step="0.01"
-                        placeholder="Ej. 175"
+                        placeholder={formularioPromo.aplicaA === TIPO_PROMOCION_INSCRIPCION ? 'Ej. 0' : 'Ej. 175'}
                         value={formularioPromo.precio}
                         readOnly={formularioPromo.aplicaA === tipoPaqueteNavidad}
                         onChange={e => setFormularioPromo({ ...formularioPromo, precio: e.target.value })}
@@ -3270,16 +3468,42 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                       Aplicar a membresía
                       <SelectorOpcion
                         value={formularioPromo.aplicaA}
-                        options={['Mensual', 'Quincenal', 'Ambas', tipoPaqueteNavidad]}
+                        disabled={promociones.some(promo => promo.id === promocionEditando && promo.sistema)}
+                        options={['Mensual', 'Quincenal', 'Ambas', tipoPaqueteNavidad, TIPO_PROMOCION_INSCRIPCION]}
                         onChange={aplicaA => setFormularioPromo(actual => aplicaA === tipoPaqueteNavidad
                           ? { ...actual, aplicaA, nombre: actual.nombre || 'Promoción navideña', precio: precioNavidad }
-                          : { ...actual, aplicaA, precio: actual.aplicaA === tipoPaqueteNavidad ? '' : actual.precio })}
+                          : aplicaA === TIPO_PROMOCION_INSCRIPCION
+                            ? { ...actual, aplicaA, precio: '0', medicionGratis: actual.medicionGratis ?? true, diasMedicion: actual.diasMedicion || '60' }
+                            : { ...actual, aplicaA, precio: actual.aplicaA === tipoPaqueteNavidad || actual.aplicaA === TIPO_PROMOCION_INSCRIPCION ? '' : actual.precio })}
                       />
                     </label>
+                    {formularioPromo.aplicaA === TIPO_PROMOCION_INSCRIPCION && <>
+                      <div className="campo-interruptor">
+                        <div>
+                          <span className="campo-interruptor-titulo">Medición corporal gratis</span>
+                          <span className="campo-interruptor-ayuda">Para quienes se inscriben nuevos con esta promoción</span>
+                        </div>
+                        <label className="switch-control">
+                          <input type="checkbox" checked={Boolean(formularioPromo.medicionGratis)}
+                            aria-label="Medición corporal gratis"
+                            onChange={e => setFormularioPromo({ ...formularioPromo, medicionGratis: e.target.checked })} />
+                          <span className="switch-slider" />
+                        </label>
+                      </div>
+                      {formularioPromo.medicionGratis && <label>
+                        Días para usar la medición
+                        <input type="number" inputMode="numeric" min="1" max="365" step="1"
+                          value={formularioPromo.diasMedicion ?? '60'}
+                          onChange={e => setFormularioPromo({ ...formularioPromo, diasMedicion: e.target.value })} required />
+                      </label>}
+                    </>}
                   </div>
 
                   {formularioPromo.aplicaA === tipoPaqueteNavidad && (
                     <p>Q480 por tres meses. La oferta se controla desde la lista de promociones.</p>
+                  )}
+                  {formularioPromo.aplicaA === TIPO_PROMOCION_INSCRIPCION && (
+                    <p className="nota-formulario">Se aplica sola a las personas nuevas inscritas dentro de las fechas (hora de Guatemala). La mensualidad mantiene su tarifa. Las renovaciones y reactivaciones no la reciben.</p>
                   )}
                   <div className="form-buttons">
                     <button type="button" className="cancel-button" onClick={cancelarFormularioPromo}>Cancelar</button>
@@ -3290,6 +3514,45 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                 </form>
               </div>
             )}
+
+            {promociones.filter(esPromocionInscripcion).map(promo => {
+              const inscritos = fichasClientes.filter(cliente => cliente.promocionInscripcion?.id === promo.id)
+              const beneficios = beneficiosMedicion.filter(beneficio => beneficio.promocion_id === promo.id)
+              return <TarjetaPromocion key={promo.id} promocion={promo} estado={estadoPromocion(promo)} detallada
+                metricas={[
+                  ['Inscritos con la promoción', inscritos.length],
+                  ...(promo.beneficios?.medicionGratis ? [
+                    ['Mediciones gratis pendientes', errorBeneficios ? '—' : beneficios.filter(b => !b.usado_en && !b.vencido).length],
+                    ['Mediciones gratis usadas', errorBeneficios ? '—' : beneficios.filter(b => b.usado_en).length]
+                  ] : [])
+                ]}
+                aviso={promo.beneficios?.medicionGratis ? errorBeneficios : ''}
+                acciones={<>
+                  <button type="button" className="cancel-button" onClick={() => cambiarDisponibilidadNavidad(promo.id)}>
+                    {promo.activa === false ? 'Activar' : 'Desactivar'}
+                  </button>
+                  <button type="button" className="primary-button" onClick={() => editarPromocion(promo)}>
+                    <Pencil size={16} /> Editar
+                  </button>
+                </>}
+                detalle={inscritos.length > 0 && <details className="promo-inscritos">
+                  <summary>Ver personas inscritas</summary>
+                  <ul>{inscritos.map(cliente => {
+                    const beneficio = beneficios.find(b => b.cliente_id === String(cliente.id))
+                    return <li key={cliente.id}>
+                      <strong>{cliente.nombre}</strong>
+                      <span>Inscripción {formatearFecha(cliente.promocionInscripcion.fecha)}</span>
+                      {promo.beneficios?.medicionGratis && <span className={beneficio?.usado_en ? 'etiqueta-estado etiqueta-ok' : beneficio?.vencido ? 'etiqueta-estado etiqueta-error' : 'etiqueta-estado etiqueta-aviso'}>
+                        {beneficio?.usado_en ? `Medición usada ${formatearFecha(beneficio.medicion_fecha)}`
+                          : beneficio?.vencido ? 'Medición vencida'
+                          : beneficio ? `Medición pendiente${beneficio.vigente_hasta ? ` · hasta ${formatearFecha(beneficio.vigente_hasta)}` : ''}`
+                          : 'Medición por registrar'}
+                      </span>}
+                    </li>
+                  })}</ul>
+                </details>}
+              />
+            })}
 
             <div className="content-card">
               <div className="promo-list-heading">
@@ -3304,12 +3567,12 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   <table>
                     <thead>
                       <tr>
-                        <th>PROMOCIÓN</th>
-                        <th>PRECIO</th>
-                        <th>MEMBRESÍA</th>
-                        <th>VIGENCIA</th>
-                        <th>ESTADO</th>
-                        <th>ACCIONES</th>
+                        <th>Promoción</th>
+                        <th>Precio</th>
+                        <th>Membresía</th>
+                        <th>Vigencia</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3329,8 +3592,8 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                                   <ChevronDown size={15} className={`promo-expand-icon ${expandida ? 'promo-icon-open' : ''}`} />
                                 </div>
                               </td>
-                              <td>Q{Number(promo.precio).toFixed(2)}</td>
-                              <td>{promo.aplicaA}</td>
+                              <td className="celda-numero">Q{Number(promo.precio || 0).toFixed(2)}</td>
+                              <td>{esPromocionInscripcion(promo) ? `Inscripción${promo.beneficios?.medicionGratis ? ' + medición' : ''}` : promo.aplicaA}</td>
                               <td>
                                 {promo.aplicaA === tipoPaqueteNavidad ? 'Control manual' : <>
                                   {formatearFecha(promo.fechaInicio)}
@@ -3342,10 +3605,10 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                                 <span className={
                                   estado === 'Activa'
                                     ? 'status-active'
-                                    : estado === 'Vencida' ? 'status-expired' : 'status-upcoming'
+                                    : estado === 'Vencida' || estado === 'Finalizada' || estado === 'Desactivada' ? 'status-expired' : 'status-upcoming'
                                 }>{estado}</span>
                               </td>
-                              <td>{promo.aplicaA === tipoPaqueteNavidad ? (
+                              <td>{promo.aplicaA === tipoPaqueteNavidad || esPromocionInscripcion(promo) ? (
                                 <button type="button" className="cancel-button" onClick={evento => {
                                   evento.stopPropagation()
                                   cambiarDisponibilidadNavidad(promo.id)
@@ -3357,13 +3620,13 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                               <tr className="promo-details-row">
                                 <td colSpan="6">
                                   <div className="promo-expanded-actions">
-                                    <button
+                                    {!promo.sistema && <button
                                       type="button"
                                       className="promo-delete-expanded"
                                       onClick={() => solicitarEliminarPromocion(promo)}
                                     >
                                       <Trash2 size={16} /> Eliminar
-                                    </button>
+                                    </button>}
                                     <button
                                       type="button"
                                       className="promo-edit-expanded"
@@ -3405,22 +3668,22 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
             <div className="stats payment-stats">
               <div className="stat-card">
-                <p>PAGOS REGISTRADOS</p>
+                <p>Pagos registrados</p>
                 <h2>{historialPagos.length}</h2>
                 <small>Inscripciones y renovaciones</small>
               </div>
               <div className="stat-card">
-                <p>INGRESOS DEL MES</p>
+                <p>Ingresos del mes</p>
                 <h2>Q{ingresosMes.toFixed(2)}</h2>
                 <small>Pagos recibidos este mes</small>
               </div>
               <div className="stat-card">
-                <p>RENOVACIONES PENDIENTES</p>
+                <p>Renovaciones pendientes</p>
                 <h2>{pagosPendientes.length}</h2>
                 <small>Vencidos y próximos a vencer</small>
               </div>
               <div className="stat-card">
-                <p>AVISOS PENDIENTES</p>
+                <p>Avisos pendientes</p>
                 <h2>{fichasClientes.filter(cliente => obtenerAvisoPendiente(cliente)).length}</h2>
                 <small>Recordatorios programados para hoy</small>
               </div>
@@ -3500,11 +3763,11 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   <table>
                     <thead>
                       <tr>
-                        <th>CLIENTE</th>
-                        <th>TELÉFONO</th>
-                        <th>VENCIMIENTO</th>
-                        <th>ESTADO</th>
-                        <th>ACCIONES</th>
+                        <th>Cliente</th>
+                        <th>Teléfono</th>
+                        <th>Vencimiento</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3555,12 +3818,12 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   <table>
                     <thead>
                       <tr>
-                        <th>CLIENTE</th>
-                        <th>FECHA DE PAGO</th>
-                        <th>CONCEPTO</th>
-                        <th>MÉTODO</th>
-                        <th>PRECIO</th>
-                        <th>RECIBO</th>
+                        <th>Cliente</th>
+                        <th>Fecha de pago</th>
+                        <th>Concepto</th>
+                        <th>Método</th>
+                        <th>Precio</th>
+                        <th>Recibo</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3675,7 +3938,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
       <>
         <div className="report-heading">
           <div>
-            <span>INFORME GENERADO</span>
+            <span>Informe generado</span>
             <h2>{nombreMesReporte.charAt(0).toUpperCase() + nombreMesReporte.slice(1)}</h2>
           </div>
           <span className="report-payment-count">
@@ -3685,7 +3948,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
         <div className="report-kpi-grid">
           <div className="report-kpi">
-            <span>INGRESOS TOTALES</span>
+            <span>Ingresos totales</span>
             <h2>Q{ingresosReporte.toFixed(2)}</h2>
             <small>
               {diferenciaIngresos >= 0 ? '+' : ''}
@@ -3697,19 +3960,19 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
           </div>
 
           <div className="report-kpi">
-            <span>COBROS REGISTRADOS</span>
+            <span>Cobros registrados</span>
             <h2>{pagosDelMes.length + cajaDelMes.length}</h2>
             <small>Pagos de membresía y cobros de caja</small>
           </div>
 
           <div className="report-kpi">
-            <span>NUEVAS INSCRIPCIONES</span>
+            <span>Nuevas inscripciones</span>
             <h2>{nuevasInscripciones}</h2>
             <small>Clientes registrados inicialmente</small>
           </div>
 
           <div className="report-kpi">
-            <span>RENOVACIONES</span>
+            <span>Renovaciones</span>
             <h2>{renovacionesReporte}</h2>
             <small>Pagos de renovación</small>
           </div>
@@ -3832,12 +4095,12 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
           <div className="report-highlight-grid">
             <div>
-              <span>DÍA CON MÁS VENTAS DE CAJA</span>
+              <span>Día con más ventas de caja</span>
               <strong>{diasMayorVenta.map(({ dia }) => formatearFecha(`${mesGenerado}-${String(dia).padStart(2, '0')}`)).join(' · ') || 'Sin registros'}</strong>
               <small>Q{mayorVentaDiaria.toFixed(2)} por día destacado</small>
             </div>
             <div>
-              <span>DÍA CON MÁS INGRESOS</span>
+              <span>Día con más ingresos</span>
               <strong>
                 {diaMayorIngreso.ingresos > 0
                   ? `Día ${diaMayorIngreso.dia}`
@@ -3847,7 +4110,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
             </div>
 
             <div>
-              <span>DÍA CON MÁS COBROS</span>
+              <span>Día con más cobros</span>
               <strong>
                 {diaMasPagos.cantidad > 0
                   ? `Día ${diaMasPagos.dia}`
@@ -3859,17 +4122,17 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
           <div className="report-highlight-grid">
             <div>
-              <span>DÍA CON MÁS ASISTENCIAS</span>
+              <span>Día con más asistencias</span>
               <strong>{diasAsistenciaMaxima.map(([fecha]) => formatearFecha(fecha)).join(' · ') || 'Sin registros'}</strong>
               <small>{diasAsistenciaMaxima[0]?.[1] || 0} asistencias por día destacado</small>
             </div>
             <div>
-              <span>TURNO CON MÁS ASISTENCIAS</span>
+              <span>Turno con más asistencias</span>
               <strong>{turnosAsistenciaMaxima.map(([numero]) => `Turno ${numero}`).join(' · ') || 'Sin registros'}</strong>
               <small>{turnosAsistenciaMaxima[0]?.[1] || 0} asistencias por turno destacado</small>
             </div>
             <div>
-              <span>ASISTENCIAS DEL MES</span>
+              <span>Asistencias del mes</span>
               <strong>{asistenciaMes.length}</strong>
               <small>Incluye las visitas registradas</small>
             </div>
@@ -4141,7 +4404,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                 <SelectorFecha value={fechaVenta} onChange={setFechaVenta} />
               </label>
               <div className="daily-sales-total">
-                <span>INGRESOS DEL DÍA</span>
+                <span>Ingresos del día</span>
                 <strong>Q{ingresosVentasDia.toFixed(2)}</strong>
               </div>
             </div>
@@ -4163,7 +4426,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                     <p>{modoEdicionCatalogo ? 'Selecciona un producto para cambiar su nombre, precio o eliminarlo.' : 'Consulta el catálogo y las cantidades históricas de la fecha elegida.'}</p>
                   </div>
                 </div>
-                <span>IMPORTE</span>
+                <span>Importe</span>
               </div>
 
               <div className="daily-sales-list">
@@ -4225,7 +4488,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
               <p>Resumen de las fechas que ya tienen ventas o visitas registradas.</p>
               {registrosVentas.length === 0 ? <p className="empty">Todavía no hay registros diarios.</p> : (
                 <div className="table-container">
-                  <table><thead><tr><th>FECHA</th><th>VISITAS</th><th>AGUA</th><th>PROTEÍNA</th><th>CREATINA</th><th>INGRESOS</th></tr></thead>
+                  <table><thead><tr><th>Fecha</th><th>Visitas</th><th>Agua</th><th>Proteína</th><th>Creatina</th><th>Ingresos</th></tr></thead>
                     <tbody>{[...registrosVentas].sort((a, b) => b.fecha.localeCompare(a.fecha)).map(registro => {
                       const total = registro.precios
                         ? productosVenta.reduce((suma, producto) => {
@@ -4277,7 +4540,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   <h2 id="delete-product-title">¿Eliminar este producto?</h2>
                   <p className="modal-description">Ya no aparecerá en los registros de ventas nuevos. Los registros anteriores conservarán sus importes.</p>
                   <div className="modal-client-info">
-                    <span>PRODUCTO SELECCIONADO</span>
+                    <span>Producto seleccionado</span>
                     <strong>{(productoAEliminar.nombre)}</strong>
                     <small>Q{Number(productoAEliminar.precio || 0).toFixed(2)} por unidad</small>
                   </div>
@@ -4301,7 +4564,9 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
         {seccion === 'Instructores' && <GestionEmpleados />}
 
         {seccion === 'Mediciones' && <Mediciones operador={user.id} administrador clientes={clientes} SelectorOpcion={SelectorOpcion} SelectorFecha={SelectorFecha} />}
+        </div>
       </main>
+      <Notificaciones notificaciones={notificaciones} />
 
       {/* MODAL DE RENOVACIÓN */}
       {clienteRenovando && (
@@ -4447,6 +4712,24 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   Precio a pagar
                   <input type="text" value={`Q${Number(precioRenovacion).toFixed(2)}`} readOnly />
                 </label>
+                {calculoRenovacion.origen === 'especial' && (
+                  <p className="renewal-note renewal-note-precio">
+                    <Tag size={15} />
+                    Precio especial del cliente · Q{calculoRenovacion.importe.toFixed(2)} en lugar de Q{PRECIO_MENSUAL}
+                  </p>
+                )}
+                {calculoRenovacion.origen === 'promocion' && precioEspecialRenovando !== null && formularioRenovacion.tipo === 'Mensual' && (
+                  <p className="renewal-note renewal-note-precio">
+                    <Tag size={15} />
+                    Se cobra el precio de {promocionRenovacion?.nombre}. No se combina con su precio especial de Q{precioEspecialRenovando.toFixed(2)}.
+                  </p>
+                )}
+                {precioEspecialRenovando !== null && formularioRenovacion.tipo === 'Quincenal' && !promocionRenovacion && (
+                  <p className="renewal-note renewal-note-precio">
+                    <Tag size={15} />
+                    El precio especial aplica a la mensualidad. La quincena mantiene su tarifa.
+                  </p>
+                )}
               </div>
 
               <div className="renewal-preview">
@@ -4528,7 +4811,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   No se puede registrar este número porque ya pertenece a un cliente.
                 </p>
                 <div className="modal-client-info">
-                  <span>CLIENTE REGISTRADO</span>
+                  <span>Cliente registrado</span>
                   <strong>{aviso.cliente.nombre}</strong>
                   <small>{aviso.cliente.telefono}</small>
                 </div>
@@ -4644,7 +4927,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   Cuando hayas enviado el mensaje desde WhatsApp, confirma aquí para registrar el aviso.
                 </p>
                 <div className="modal-client-info">
-                  <span>RECORDATORIO</span>
+                  <span>Recordatorio</span>
                   <strong>{aviso.cliente.nombre}</strong>
                   <small>{obtenerTituloAviso(aviso.diasAntes)}</small>
                   {aviso.familia && <small>WhatsApp familiar · {aviso.familia.responsable} · {aviso.familia.telefono}</small>}
@@ -4668,7 +4951,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   Sus pagos y recibos quedarán en el historial.
                 </p>
                 <div className="modal-client-info">
-                  <span>CLIENTE SELECCIONADO</span>
+                  <span>Cliente seleccionado</span>
                   <strong>{aviso.cliente.nombre}</strong>
                   <small>{aviso.cliente.telefono}</small>
                 </div>
@@ -4690,7 +4973,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   Los integrantes sin número personal quedarán sin un teléfono de contacto.
                 </p>
                 <div className="modal-client-info">
-                  <span>FAMILIA SELECCIONADA</span>
+                  <span>Familia seleccionada</span>
                   <strong>{aviso.familia.responsable}</strong>
                   <small>{aviso.familia.telefono}</small>
                 </div>
@@ -4713,7 +4996,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   Los nuevos registros ya no podrán utilizar esta promoción.
                 </p>
                 <div className="modal-client-info">
-                  <span>PROMOCIÓN SELECCIONADA</span>
+                  <span>Promoción seleccionada</span>
                   <strong>{aviso.promocion.nombre}</strong>
                   <small>Q{Number(aviso.promocion.precio).toFixed(2)}</small>
                 </div>

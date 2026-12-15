@@ -431,22 +431,22 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
 
       <div className="stats">
         <div className="stat-card">
-          <p>TOTAL DE ASISTENCIAS</p>
+          <p>Total de asistencias</p>
           <h2>{asistenciasFiltradas.length}{llegoAlLimite ? '+' : ''}</h2>
           <small>Según los filtros elegidos</small>
         </div>
         <div className="stat-card">
-          <p>TURNOS ABIERTOS</p>
+          <p>Turnos abiertos</p>
           <h2>{turnosAbiertos}</h2>
           <small>En curso o sin cerrar</small>
         </div>
         <div className="stat-card">
-          <p>TURNOS CERRADOS</p>
+          <p>Turnos cerrados</p>
           <h2>{turnosCerrados}</h2>
           <small>Finalizados correctamente</small>
         </div>
         <div className="stat-card">
-          <p>TURNOS NO ABIERTOS</p>
+          <p>Turnos no abiertos</p>
           <h2>{modoDia && !instructorId ? turnosNoAbiertos : '—'}</h2>
           <small>{modoDia && !instructorId ? 'Terminaron sin abrirse' : 'Se calcula al ver un solo día'}</small>
         </div>
@@ -455,24 +455,24 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
       <div className="content-card">
         <div className="asistencia-filtros">
           <div className="asistencia-campo">
-            <span>PERÍODO</span>
+            <span>Período</span>
             <SelectorOpcion value={periodo} options={[OPCION_DIA, OPCION_30_DIAS, OPCION_TODO]} onChange={setPeriodo} />
           </div>
 
           {modoDia && (
             <div className="asistencia-campo">
-              <span>FECHA</span>
+              <span>Fecha</span>
               <SelectorFecha value={fecha} fechaMaxima={ahora.fecha} onChange={setFecha} />
             </div>
           )}
 
           <div className="asistencia-campo">
-            <span>TURNO</span>
+            <span>Turno</span>
             <SelectorOpcion value={turnoFiltro} options={opcionesTurno} onChange={setTurnoFiltro} />
           </div>
 
           <div className="asistencia-campo">
-            <span>INSTRUCTOR</span>
+            <span>Instructor</span>
             <SelectorOpcion value={instructorFiltro} options={opcionesInstructor} onChange={setInstructorFiltro} />
           </div>
         </div>
@@ -504,14 +504,14 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
             <table>
               <thead>
                 <tr>
-                  {!modoDia && <th>FECHA</th>}
-                  <th>TURNO</th>
-                  <th>ESTADO</th>
-                  <th>RESPONSABLE</th>
-                  <th>APERTURA</th>
-                  <th>CIERRE</th>
-                  <th>ASISTENCIAS</th>
-                  <th>ACCIONES</th>
+                  {!modoDia && <th>Fecha</th>}
+                  <th>Turno</th>
+                  <th>Estado</th>
+                  <th>Responsable</th>
+                  <th>Apertura</th>
+                  <th>Cierre</th>
+                  <th>Asistencias</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -587,11 +587,11 @@ function AsistenciaAdmin({ SelectorFecha, SelectorOpcion }) {
             <table>
               <thead>
                 <tr>
-                  <th>CLIENTE</th>
-                  {!modoDia && <th>FECHA</th>}
-                  <th>HORA</th>
-                  <th>TURNO</th>
-                  <th>INSTRUCTOR</th>
+                  <th>Cliente</th>
+                  {!modoDia && <th>Fecha</th>}
+                  <th>Hora</th>
+                  <th>Turno</th>
+                  <th>Instructor</th>
                 </tr>
               </thead>
               <tbody>
