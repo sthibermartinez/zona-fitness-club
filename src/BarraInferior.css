@@ -1,0 +1,283 @@
+/* Navegación inferior (celulares y tabletas). Movimiento: solo transform y opacity,
+   140–240 ms con curvas ease-out; sin movimiento si se pide reducirlo. */
+
+:is(.app, .pi-pantalla) {
+  --barra-inferior-alto: 64px;
+}
+
+.barra-inferior {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* Debajo de menús desplegables (110+), calendarios (130+) y ventanas (1000+). */
+  z-index: 100;
+  align-items: stretch;
+  gap: 2px;
+  min-height: calc(var(--barra-inferior-alto) + env(safe-area-inset-bottom, 0px));
+  padding: 6px max(8px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(8px, env(safe-area-inset-left, 0px));
+  border-top: 1px solid var(--zf-borde);
+  background: color-mix(in srgb, var(--zf-superficie) 92%, transparent);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  backdrop-filter: saturate(1.6) blur(14px);
+}
+
+.barra-inferior-boton {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--zf-texto-3);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--zf-media) ease;
+}
+
+/* Píldora detrás del ícono: marca la sección activa. */
+.barra-inferior-icono {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 30px;
+}
+
+.barra-inferior-icono::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--zf-amarillo);
+  opacity: 0;
+  transform: scaleX(0.55);
+  transition: opacity var(--zf-media) ease, transform var(--zf-modal) var(--zf-ease-out);
+}
+
+.barra-inferior-icono svg {
+  position: relative;
+  transition: transform var(--zf-rapida) var(--zf-ease-out);
+}
+
+.barra-inferior-texto {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.barra-inferior-boton.activo {
+  color: var(--zf-texto);
+}
+
+.barra-inferior-boton.activo .barra-inferior-icono {
+  color: var(--zf-sobre-amarillo);
+}
+
+.barra-inferior-boton.activo .barra-inferior-icono::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.barra-inferior-boton.activo .barra-inferior-texto {
+  font-weight: 700;
+}
+
+.barra-inferior-boton:active .barra-inferior-icono svg {
+  transform: scale(0.9);
+}
+
+.barra-inferior-boton:focus-visible {
+  outline: none;
+  box-shadow: var(--zf-anillo);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .barra-inferior-boton:not(.activo):hover {
+    color: var(--zf-texto);
+  }
+}
+
+/* ── Hoja "Más" ───────────────────────────────────────────────────────────── */
+.hoja-opciones-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 1002;
+  display: flex;
+  align-items: flex-end;
+  background: var(--zf-velo);
+  animation: zf-solo-opacidad var(--zf-media) ease both;
+}
+
+.hoja-opciones {
+  width: 100%;
+  max-height: min(78dvh, 640px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  border-radius: 20px 20px 0 0;
+  background: var(--zf-superficie);
+  color: var(--zf-texto);
+  box-shadow: var(--zf-sombra-flotante);
+  animation: hoja-subir 320ms var(--zf-ease-drawer) both;
+}
+
+@keyframes hoja-subir {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.hoja-opciones-asa {
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 14px;
+  border-radius: 999px;
+  background: var(--zf-borde-fuerte);
+}
+
+.hoja-opciones-titulo {
+  margin: 0;
+  color: var(--zf-texto);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.hoja-opciones-descripcion {
+  margin: 2px 0 0;
+  color: var(--zf-texto-3);
+  font-size: 13px;
+}
+
+.hoja-opciones-cerrar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin: -6px -8px 0 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--zf-texto-2);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hoja-opciones-boton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 84px;
+  padding: 12px 6px;
+  border: 1px solid var(--zf-borde);
+  border-radius: var(--zf-radio-tarjeta);
+  background: var(--zf-superficie-2);
+  color: var(--zf-texto-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--zf-rapida) var(--zf-ease-out), background-color var(--zf-media) ease;
+}
+
+.hoja-opciones-boton span {
+  overflow-wrap: anywhere;
+}
+
+.hoja-opciones-boton:active {
+  transform: scale(0.96);
+}
+
+.hoja-opciones-boton.activo {
+  border-color: transparent;
+  background: var(--zf-amarillo);
+  color: var(--zf-sobre-amarillo);
+}
+
+:is(.hoja-opciones-boton, .hoja-opciones-cerrar):focus-visible {
+  outline: none;
+  box-shadow: var(--zf-anillo);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hoja-opciones-boton:not(.activo):hover,
+  .hoja-opciones-cerrar:hover {
+    background: var(--zf-hover);
+  }
+}
+
+/* ── Espacio para que la barra no tape contenido ni avisos ─────────────────── */
+@media (max-width: 991.98px) {
+  .app .main,
+  .pi-pantalla .pi-contenido {
+    padding-bottom: calc(var(--barra-inferior-alto) + env(safe-area-inset-bottom, 0px) + 32px) !important;
+  }
+
+  .notificaciones {
+    bottom: calc(var(--barra-inferior-alto, 64px) + env(safe-area-inset-bottom, 0px) + 12px) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barra-inferior-icono::before,
+  .barra-inferior-icono svg,
+  .hoja-opciones-boton {
+    transition: opacity var(--zf-media) ease;
+    transform: none !important;
+  }
+
+  .hoja-opciones {
+    animation: zf-solo-opacidad var(--zf-media) ease both;
+  }
+}
+
+/* En celulares y tabletas la barra inferior reemplaza al menú lateral y a su botón. */
+@media (max-width: 991.98px) {
+  .app .sidebar,
+  .app .mobile-menu-button,
+  .app .mobile-menu-backdrop {
+    display: none !important;
+  }
+
+  .app .topbar > h1 {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Teléfonos muy angostos (320 px): se gana espacio sin cortar los nombres. */
+@media (max-width: 359.98px) {
+  .barra-inferior {
+    gap: 0;
+    padding-left: max(4px, env(safe-area-inset-left, 0px));
+    padding-right: max(4px, env(safe-area-inset-right, 0px));
+  }
+
+  .barra-inferior-boton {
+    padding: 0;
+  }
+
+  .barra-inferior-texto {
+    font-size: 10.5px;
+    letter-spacing: -0.01em;
+  }
+}

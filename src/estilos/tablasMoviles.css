@@ -1,0 +1,216 @@
+/* Tablas en celulares (menos de 768 px, punto "md" de Bootstrap): cada fila es una tarjeta.
+   Las etiquetas salen de data-etiqueta (src/tablasMoviles.js). En pantallas grandes nada cambia. */
+
+@media (max-width: 767.98px) {
+  :is(.app, .pi-pantalla) :is(.table-container, .promo-table-container):has(> table[data-tarjetas]) {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+    border: 0;
+    background: transparent;
+  }
+
+  /* Encabezados ocultos a la vista pero disponibles para lectores de pantalla. */
+  :is(.app, .pi-pantalla) table[data-tarjetas] > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr {
+    display: grid;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--zf-borde);
+    border-radius: var(--zf-radio-tarjeta);
+    background: var(--zf-superficie);
+    box-shadow: var(--zf-sombra-1);
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr > td {
+    display: block;
+    position: relative !important;
+    left: auto !important;
+    min-width: 0;
+    min-height: 1.45em;
+    padding: 0 0 0 calc(40% + 12px);
+    border: 0;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--zf-texto);
+    font-size: 14px;
+    line-height: 1.45;
+    text-align: left !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+
+  /* Nombre de la columna a la izquierda del valor. */
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr > td[data-etiqueta]::before {
+    content: attr(data-etiqueta);
+    position: absolute;
+    top: 1px;
+    left: 0;
+    width: 40%;
+    color: var(--zf-texto-3);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  /* La primera columna es el título de la tarjeta. */
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr > td:first-child:not([data-completa]) {
+    padding: 0 0 10px;
+    border-bottom: 1px solid var(--zf-borde);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr > td:first-child:not([data-completa])::before {
+    content: none;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr > td:empty {
+    display: none;
+  }
+
+  /* Celdas sin etiqueta (acciones) o que ocupan toda la fila: ancho completo. */
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr > td:not([data-etiqueta]),
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr > td[data-completa] {
+    padding-left: 0;
+  }
+
+  /* Celdas con botones: la etiqueta va arriba y los botones ocupan el ancho. */
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr > td:not(:first-child):has(button, a[href]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--zf-borde);
+  }
+
+  /* Botones sueltos dentro de la celda (sin contenedor propio): separados y cómodos al tacto. */
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr > td:not(:first-child):has(button, a[href]) > :is(button, a[href]) {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 44px;
+    margin: 0;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr > td:not(:first-child):has(button, a[href]) > :not(button, a[href]) {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr > td:not(:first-child):has(button, a[href])::before {
+    position: static;
+    flex: 0 0 100%;
+    display: block;
+    width: auto;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr > td:has(button, a[href]) :is(.form-buttons, .table-actions, .acciones, .promo-actions, .asistencia-acciones) {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr > td:has(button, a[href]) :is(.form-buttons, .table-actions, .acciones, .promo-actions, .asistencia-acciones) > :is(button, a) {
+    flex: 1 1 auto;
+    width: auto;
+    min-height: 44px;
+  }
+
+  /* Filas que se despliegan (clientes, promociones): el detalle queda unido a su tarjeta. */
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr.promo-row {
+    cursor: pointer;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr.promo-row-expanded {
+    border-color: var(--zf-borde-fuerte);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] > tbody > tr.promo-row-expanded + tr {
+    margin-top: -11px;
+    padding-top: 12px;
+    border-color: var(--zf-borde-fuerte);
+    border-top-style: dashed;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    background: var(--zf-superficie-2);
+    box-shadow: none;
+  }
+
+  /* Tablas dentro de una tarjeta (historial del cliente): tarjetas planas. */
+  :is(.app, .pi-pantalla) table[data-tarjetas] table[data-tarjetas] > tbody > tr {
+    padding: 12px;
+    background: var(--zf-superficie);
+    box-shadow: none;
+  }
+}
+
+/* Tabletas y computadoras: la tabla se ajusta al ancho disponible en vez de exigir 650 px,
+   y los botones de acciones bajan de línea en lugar de salirse. */
+@media (min-width: 768px) {
+  :is(.app, .pi-pantalla) table[data-tarjetas] {
+    min-width: 0 !important;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] th {
+    white-space: normal;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] .asistencia-acciones {
+    min-width: 0;
+  }
+
+  /* Botones seguidos dentro de una celda: que nunca queden pegados. */
+  :is(.app, .pi-pantalla) table[data-tarjetas] td > :is(button, a[href], small, span) + :is(button, a[href]) {
+    margin-top: 6px;
+  }
+
+  :is(.app, .pi-pantalla) table[data-tarjetas] td :is(.form-buttons, .table-actions, .acciones, .promo-actions, .asistencia-acciones) {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+
+/* Pestañas de Reportes: en celular se reparten el ancho y el texto baja de línea. */
+@media (max-width: 767.98px) {
+  .app .report-tabs {
+    overflow: visible;
+  }
+
+  .app .report-tab {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    min-height: 48px;
+    padding: 10px 8px;
+    text-align: center;
+    white-space: normal;
+  }
+}

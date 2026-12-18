@@ -1,6 +1,7 @@
 import { EntradaSinFicha } from './EntradasPendientes'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Users, Sun, Moon } from 'lucide-react'
+import { Users, Sun, Moon, UserCheck, Ruler, BookOpen, ShoppingBag } from 'lucide-react'
+import { BarraInferior } from './BarraInferior'
 import { supabase } from './supabase'
 import './PanelInstructores.css'
 import Mediciones from './Mediciones'
@@ -459,7 +460,7 @@ useEffect(() => {
       </header>
 
       <main className="pi-contenido">
-        <nav className="pi-navegacion" aria-label="Panel del instructor">
+        <nav className="pi-navegacion d-none d-lg-flex" aria-label="Panel del instructor">
           <button type="button" aria-pressed={!mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx}
             className={`pi-boton ${!mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
             onClick={() => { setMostrarMediciones(false); setMostrarInstrucciones(false); setMostrarFelynx(false) }}>Asistencia y caja</button>
@@ -473,6 +474,16 @@ useEffect(() => {
             className={`pi-boton ${mostrarFelynx ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
             onClick={() => { setMostrarFelynx(true); setMostrarInstrucciones(false) }}>Accesorios fitness</button>
         </nav>
+        <BarraInferior etiqueta="Panel del instructor" items={[
+          { clave: 'asistencia', etiqueta: 'Asistencia', titulo: 'Asistencia y caja', Icono: UserCheck, activo: !mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx,
+            alPulsar: () => { setMostrarMediciones(false); setMostrarInstrucciones(false); setMostrarFelynx(false); window.scrollTo(0, 0) } },
+          { clave: 'mediciones', etiqueta: 'Mediciones', Icono: Ruler, activo: mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx,
+            alPulsar: () => { setMostrarMediciones(true); setMostrarInstrucciones(false); setMostrarFelynx(false); window.scrollTo(0, 0) } },
+          { clave: 'instrucciones', etiqueta: 'Guía', titulo: 'Instrucciones', Icono: BookOpen, activo: mostrarInstrucciones,
+            alPulsar: () => { setMostrarInstrucciones(true); setMostrarFelynx(false); window.scrollTo(0, 0) } },
+          { clave: 'accesorios', etiqueta: 'Accesorios', titulo: 'Accesorios fitness', Icono: ShoppingBag, activo: mostrarFelynx && !mostrarInstrucciones,
+            alPulsar: () => { setMostrarFelynx(true); setMostrarInstrucciones(false); window.scrollTo(0, 0) } }
+        ]} />
         {mostrarInstrucciones && <InstruccionesInstructores />}
         <div hidden={mostrarMediciones || mostrarInstrucciones || mostrarFelynx} className="pi-operacion-turno">
         <div className="pi-pagina-titulo">
