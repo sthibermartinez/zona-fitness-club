@@ -1622,3 +1622,55 @@ html {
     animation-duration: 1600ms;
   }
 }
+
+/* =========================================
+   AJUSTES DE BOTONES E ÍCONOS
+   ========================================= */
+
+/* El cuadro del ícono en "Actividad reciente" no debe estirarse con la regla general de los div. */
+.app .recent-activity-item > .activity-icon {
+  flex: 0 0 auto;
+  width: 37px;
+  height: 37px;
+}
+
+/* Recordatorios: botones de la misma altura, separados y que bajan juntos si no caben. */
+.app .reminder-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.app .reminder-action > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .app .reminder-action > :is(button, a) {
+    flex: 1 1 auto;
+    width: auto;
+  }
+}
+
+/* Pestañas de Reportes en celular: ícono arriba para que el texto tenga todo el ancho. */
+@media (max-width: 767.98px) {
+  .app .report-tab {
+    flex-direction: column;
+    gap: 4px;
+    line-height: 1.25;
+  }
+}
+
+/* Botones principales con ícono: el ícono no se separa del texto en pantallas angostas. */
+@media (max-width: 380px) {
+  .app :is(.primary-button, .cancel-button, .whatsapp-button) {
+    padding-inline: 12px;
+  }
+}
