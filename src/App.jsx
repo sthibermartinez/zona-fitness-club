@@ -16,15 +16,16 @@ import Mediciones from './Mediciones'
 import CorteCaja from './CorteCaja'
 import { cargarReporteMensual, cargarVentasCajaDelMes, resumirAsistencia } from './datosReporteMensual'
 import { calcularCicloMensual, diaDelMes, sumarMesesCalendario } from './vigenciaMembresia'
-import { Fragment, useState, useEffect, useRef } from 'react'
+import { Fragment, useState, useEffect, useRef, useCallback } from 'react'
 import {
   LayoutDashboard, Users, CalendarCheck, CreditCard, Ruler,
   BarChart3, Plus, Search, CalendarDays, ChevronLeft,
   ChevronRight, ChevronDown, Check, Trash2, X,
   AlertTriangle, Tag, Pencil, RefreshCw, UserX,
   UserCheck, History, MessageCircle, Bell, Settings,
-  Clock, Wallet, Menu, Droplet, Package, Landmark
+  Clock, Wallet, Menu, Droplet, Package, Landmark, UserCog, LayoutGrid, Receipt
 } from 'lucide-react'
+import { BarraInferior, HojaOpciones } from './BarraInferior'
 import {
   // Conserva todos tus iconos actuales
   Moon,
@@ -642,13 +643,16 @@ const menuPrincipal = [
     { nombre: 'Promociones', icono: Tag },
     { nombre: 'Pagos', icono: CreditCard },
     { nombre: 'Ventas diarias', icono: Wallet },
-    { nombre: 'Corte de caja', icono: Wallet },
+    { nombre: 'Corte de caja', icono: Receipt },
     { nombre: 'Asistencia', icono: UserCheck },
     { nombre: 'Instructores', icono: Users },
     { nombre: 'Mediciones', icono: Ruler },
     { nombre: 'Finanzas', icono: Landmark },
     { nombre: 'Reportes', icono: BarChart3 }
   ]
+
+// Accesos fijos de la barra inferior; el resto queda en "Más".
+const SECCIONES_BARRA = ['Inicio', 'Instructores', 'Clientes', 'Ventas diarias']
 
 function leerUsosMenu(clave) {
   try {
@@ -729,10 +733,13 @@ useEffect(() => {
     }
     setSeccion(nombre)
     setMenuMovilAbierto(false)
+    setHojaMasAbierta(false)
   }
 
  const [seccion, setSeccion] = useState('Inicio')
  const [menuMovilAbierto, setMenuMovilAbierto] = useState(false)
+ const [hojaMasAbierta, setHojaMasAbierta] = useState(false)
+ const cerrarHojaMas = useCallback(() => setHojaMasAbierta(false), [])
   const [clientes, setClientes] = useState([])
   const [familias, setFamilias] = useState([])
   const [familiaAltaId, setFamiliaAltaId] = useState('')
@@ -2592,6 +2599,16 @@ const nombreMesReporte = mesGenerado
           })}
         </nav>
       </aside>
+      <BarraInferior etiqueta="Navegación principal" items={[
+        { clave: 'Inicio', etiqueta: 'Inicio', Icono: LayoutDashboard, activo: seccion === 'Inicio' && !hojaMasAbierta, alPulsar: () => { abrirSeccion('Inicio'); window.scrollTo(0, 0) } },
+        { clave: 'Instructores', etiqueta: 'Instructores', Icono: UserCog, activo: seccion === 'Instructores' && !hojaMasAbierta, alPulsar: () => { abrirSeccion('Instructores'); window.scrollTo(0, 0) } },
+        { clave: 'Clientes', etiqueta: 'Clientes', Icono: Users, activo: seccion === 'Clientes' && !hojaMasAbierta, alPulsar: () => { abrirSeccion('Clientes'); window.scrollTo(0, 0) } },
+        { clave: 'Ventas diarias', etiqueta: 'Caja', titulo: 'Caja y ventas diarias', Icono: Wallet, activo: seccion === 'Ventas diarias' && !hojaMasAbierta, alPulsar: () => { abrirSeccion('Ventas diarias'); window.scrollTo(0, 0) } },
+        { clave: 'Más', etiqueta: 'Más', titulo: 'Más secciones', Icono: LayoutGrid, abreHoja: true, hojaAbierta: hojaMasAbierta, activo: hojaMasAbierta || !SECCIONES_BARRA.includes(seccion), alPulsar: () => setHojaMasAbierta(abierta => !abierta) }
+      ]} />
+      <HojaOpciones abierta={hojaMasAbierta} titulo="Más secciones" descripcion="Todas las herramientas del panel administrativo." alCerrar={cerrarHojaMas}
+        alElegir={nombre => { abrirSeccion(nombre); window.scrollTo(0, 0) }}
+        opciones={menu.filter(item => !SECCIONES_BARRA.includes(item.nombre) && (item.nombre !== 'Corte de caja' || puedeUsarCorte)).map(item => ({ clave: item.nombre, etiqueta: item.nombre, Icono: item.icono, activo: seccion === item.nombre }))} />
 <button
   type="button"
   className={`mobile-menu-backdrop ${menuMovilAbierto ? 'visible' : ''}`}

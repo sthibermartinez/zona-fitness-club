@@ -665,7 +665,7 @@ body {
 .app .precio-especial-campo {
   max-width: 320px;
   margin-top: 16px;
-  animation: zf-entrada var(--zf-media) var(--zf-ease-out) both;
+  animation: zf-entrada var(--zf-media) var(--zf-ease-out) backwards;
 }
 
 .app .precio-especial-campo label {
@@ -775,7 +775,7 @@ body {
 }
 
 .app .promo-details-row td {
-  animation: zf-entrada var(--zf-media) var(--zf-ease-out) both;
+  animation: zf-entrada var(--zf-media) var(--zf-ease-out) backwards;
 }
 
 .app .client-promo-label {
@@ -939,7 +939,7 @@ body {
   background: var(--zf-error-fondo);
   color: var(--zf-error);
   font-weight: 500;
-  animation: zf-entrada var(--zf-media) var(--zf-ease-out) both;
+  animation: zf-entrada var(--zf-media) var(--zf-ease-out) backwards;
 }
 
 .app :is(.content-card, .mediciones-pagina, .form-card) p[role="alert"],
@@ -963,7 +963,7 @@ body {
   color: var(--zf-ok);
   font-size: 13px;
   font-weight: 500;
-  animation: zf-entrada var(--zf-media) var(--zf-ease-out) both;
+  animation: zf-entrada var(--zf-media) var(--zf-ease-out) backwards;
 }
 
 .app .empty {
@@ -1009,7 +1009,7 @@ body {
   border-radius: var(--zf-radio-panel);
   background: var(--zf-superficie);
   box-shadow: var(--zf-sombra-1);
-  animation: zf-entrada var(--zf-modal) var(--zf-ease-out) both;
+  animation: zf-entrada var(--zf-modal) var(--zf-ease-out) backwards;
 }
 
 .tarjeta-promocion-marca {
@@ -1344,11 +1344,11 @@ body {
 
 /* ── Transición entre secciones ─────────────────────────────────────────── */
 .app .vista-seccion {
-  animation: zf-entrada var(--zf-modal) var(--zf-ease-out) both;
+  animation: zf-entrada var(--zf-modal) var(--zf-ease-out) backwards;
 }
 
 .app .vista-seccion .stats > * {
-  animation: zf-entrada var(--zf-modal) var(--zf-ease-out) both;
+  animation: zf-entrada var(--zf-modal) var(--zf-ease-out) backwards;
 }
 
 .app .vista-seccion .stats > :nth-child(2) { animation-delay: 40ms; }
@@ -1356,7 +1356,7 @@ body {
 .app .vista-seccion .stats > :nth-child(4) { animation-delay: 120ms; }
 
 .app .form-card {
-  animation: zf-entrada var(--zf-modal) var(--zf-ease-out) both;
+  animation: zf-entrada var(--zf-modal) var(--zf-ease-out) backwards;
 }
 
 /* ── Inicio de sesión ───────────────────────────────────────────────────── */
@@ -1407,7 +1407,7 @@ body {
 }
 
 /* ── Pantallas medianas y pequeñas ──────────────────────────────────────── */
-@media (max-width: 900px) {
+@media (max-width: 991.98px) {
   /* Menú lateral como cajón: curva tipo iOS, sale del borde izquierdo. */
   .app .sidebar {
     padding-top: max(28px, env(safe-area-inset-top));
@@ -1620,5 +1620,57 @@ html {
 
   .auth-loading::before {
     animation-duration: 1600ms;
+  }
+}
+
+/* =========================================
+   AJUSTES DE BOTONES E ÍCONOS
+   ========================================= */
+
+/* El cuadro del ícono en "Actividad reciente" no debe estirarse con la regla general de los div. */
+.app .recent-activity-item > .activity-icon {
+  flex: 0 0 auto;
+  width: 37px;
+  height: 37px;
+}
+
+/* Recordatorios: botones de la misma altura, separados y que bajan juntos si no caben. */
+.app .reminder-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.app .reminder-action > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .app .reminder-action > :is(button, a) {
+    flex: 1 1 auto;
+    width: auto;
+  }
+}
+
+/* Pestañas de Reportes en celular: ícono arriba para que el texto tenga todo el ancho. */
+@media (max-width: 767.98px) {
+  .app .report-tab {
+    flex-direction: column;
+    gap: 4px;
+    line-height: 1.25;
+  }
+}
+
+/* Botones principales con ícono: el ícono no se separa del texto en pantallas angostas. */
+@media (max-width: 380px) {
+  .app :is(.primary-button, .cancel-button, .whatsapp-button) {
+    padding-inline: 12px;
   }
 }

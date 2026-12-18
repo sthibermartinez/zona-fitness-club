@@ -73,7 +73,7 @@
 .finanzas .fin-rango-texto span { font-weight: 400; color: var(--zf-texto-3); }
 
 /* Cambio de período: las cifras entran con un desplazamiento corto. */
-.finanzas .fin-vista { animation: fin-entrar 220ms var(--zf-ease-out) both; }
+.finanzas .fin-vista { animation: fin-entrar 220ms var(--zf-ease-out) backwards; }
 .finanzas .fin-pendiente { opacity: 0.55; transition: opacity var(--zf-media) ease; }
 .finanzas .fin-actualizando { margin: 0 0 8px; font-size: 13px; color: var(--zf-texto-3); }
 @keyframes fin-entrar { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -156,7 +156,7 @@
 .finanzas .fin-encabezado > span { font-size: 13px; color: var(--zf-texto-3); }
 .finanzas .fin-grafico { margin: 0; }
 .finanzas .fin-grafico-lienzo { overflow-x: auto; }
-.finanzas .fin-grafico svg { display: block; width: 100%; min-width: 280px; height: 220px; }
+.finanzas .fin-grafico svg { display: block; width: 100%; min-width: 240px; height: 220px; }
 .finanzas .fin-grafico-eje { stroke: var(--zf-borde-fuerte); stroke-width: 1; }
 .finanzas .fin-barra-ingreso { fill: var(--fin-ingreso); }
 .finanzas .fin-barra-egreso { fill: var(--fin-egreso); opacity: 0.55; }
