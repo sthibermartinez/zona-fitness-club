@@ -23,7 +23,7 @@ import {
   ChevronRight, ChevronDown, Check, Trash2, X,
   AlertTriangle, Tag, Pencil, RefreshCw, UserX,
   UserCheck, History, MessageCircle, Bell, Settings,
-  Clock, Wallet, Menu, Droplet, Package
+  Clock, Wallet, Menu, Droplet, Package, Landmark
 } from 'lucide-react'
 import {
   // Conserva todos tus iconos actuales
@@ -38,6 +38,7 @@ import PanelInstructores, { CLAVE_CIERRE_TURNO, CLAVE_TURNO_SESION, PantallaAcce
 import VisitasAdmin from './VisitasAdmin'
 import AsistenciaAdmin from './AsistenciaAdmin'
 import GestionEmpleados from './GestionEmpleados'
+import Finanzas from './Finanzas'
 import CajaTurno from './CajaTurno'
 import { identificadorACorreo } from './identificadorAcceso'
 // CONFIGURACIÓN DE EMAILJS
@@ -645,6 +646,7 @@ const menuPrincipal = [
     { nombre: 'Asistencia', icono: UserCheck },
     { nombre: 'Instructores', icono: Users },
     { nombre: 'Mediciones', icono: Ruler },
+    { nombre: 'Finanzas', icono: Landmark },
     { nombre: 'Reportes', icono: BarChart3 }
   ]
 
@@ -1337,6 +1339,14 @@ useEffect(() => {
     .sort((a, b) =>
       (b.cobradoEn || b.fechaPago || b.fechaInicio || '').localeCompare(a.cobradoEn || a.fechaPago || a.fechaInicio || '')
     )
+// Ingresos para Finanzas: misma regla que el resumen mensual (pagos de administración sin venta de caja
+// y hojas diarias antiguas; los cobros de caja los consulta Finanzas por período).
+const pagosAdminFinanzas = historialPagos.filter(pago => !pago.ventaId).map((pago, indice) => ({
+  id: `${pago.clienteId}-${pago.id || indice}`, fecha: pago.fechaPago || pago.fechaInicio, monto: Number(pago.precio || 0),
+  concepto: `${pago.modalidad || pago.tipo || 'Membresía'} · ${pago.nombreCliente}`
+}))
+const hojasFinanzas = registrosVentas.map(registro => ({ fecha: registro.fecha, total: calcularIngresosRegistroVenta(registro) }))
+
 // DATOS DEL RESUMEN MENSUAL
 const pagosDelMes = mesGenerado
   ? historialPagos.filter(pago => !pago.ventaId &&
@@ -4562,6 +4572,8 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
         )}
 
         {seccion === 'Instructores' && <GestionEmpleados />}
+
+        {seccion === 'Finanzas' && <Finanzas pagosAdmin={pagosAdminFinanzas} hojas={hojasFinanzas} SelectorOpcion={SelectorOpcion} SelectorFecha={SelectorFecha} notificar={notificar} />}
 
         {seccion === 'Mediciones' && <Mediciones operador={user.id} administrador clientes={clientes} SelectorOpcion={SelectorOpcion} SelectorFecha={SelectorFecha} />}
         </div>

@@ -13,7 +13,7 @@
 .mediciones-bloque h3, .mediciones-bloque p { margin: 0; }
 .mediciones-formulario .form-grid, .mediciones-resultados { gap: 1rem 1.4rem; }
 .mediciones-selector { display: grid; gap: .55rem; align-content: start; font-size: .85rem; font-weight: 600; }
-.mediciones-casilla { display: flex; align-items: center; gap: .55rem; font-size: .85rem; }
+.mediciones-casilla { display: flex; align-items: center; gap: .55rem; font-size: .85rem; min-height: 44px; cursor: pointer; }
 .mediciones-casilla input { accent-color: #f5c400; }
 
 .mediciones-guia {

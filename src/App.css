@@ -2600,8 +2600,8 @@ tbody tr:hover {
   border-color: #242424 !important;
 }
 
-/* MENÚ LATERAL PARA TELÉFONOS */
-@media (max-width: 700px) {
+/* MENÚ LATERAL PARA TELÉFONOS Y TABLETAS */
+@media (max-width: 900px) {
   .sidebar {
     position: fixed;
     top: 0;
@@ -2669,7 +2669,7 @@ tbody tr:hover {
   }
 }
 
-@media (min-width: 701px) {
+@media (min-width: 901px) {
   .mobile-menu-button,
   .mobile-menu-backdrop {
     display: none;
