@@ -1,3 +1,6 @@
+import { estadoEnRecepcion } from './vigenciaMembresia'
+import { fechaGuatemala } from './reglasPrecios'
+import { useFechaGuatemala } from './useFechaGuatemala'
 import { EntradaSinFicha } from './EntradasPendientes'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Users, Sun, Moon, UserCheck, Ruler, BookOpen, ShoppingBag } from 'lucide-react'
@@ -44,16 +47,6 @@ function formatearFechaCorta(fecha) {
   if (!fecha) return 'Sin fecha'
   const [anio, mes, dia] = fecha.split('-')
   return `${dia}/${mes}/${anio}`
-}
-
-const fechaLocal = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guatemala' }).format(new Date())
-
-// Resultado de la verificación de la membresía de un cliente
-function obtenerEstadoCliente(cliente) {
-  if (!cliente.activo) return 'inactivo'
-  if (!cliente.vencimiento) return 'pendiente'
-  if (cliente.vigente) return 'vigente'
-  return cliente.vencimiento < fechaLocal() ? 'vencida' : 'pendiente'
 }
 
 const ETIQUETAS_CLIENTE = {
@@ -192,7 +185,12 @@ useEffect(() => {
   const [errorBusqueda, setErrorBusqueda] = useState('')
   const [seleccionado, setSeleccionado] = useState(null)
   const [registrando, setRegistrando] = useState(false)
-  const [errorAsistencia, setErrorAsistencia] = useState('')
+  const hoy = useFechaGuatemala()
+  const [falloAsistencia, setFalloAsistencia] = useState(null)
+  const errorAsistencia = falloAsistencia?.fecha === hoy ? falloAsistencia.mensaje : ''
+  function setErrorAsistencia(mensaje) {
+    setFalloAsistencia(mensaje ? { fecha: hoy, mensaje } : null)
+  }
   const [mensajeExito, setMensajeExito] = useState('')
   const solicitudBusqueda = useRef(0)
   const [modoOscuro, setModoOscuro] = useState(leerTemaGuardado)
@@ -349,14 +347,19 @@ useEffect(() => {
         setResultados([])
       } else {
         setErrorBusqueda('')
-        setResultados(Array.isArray(data) ? data : [])
+        const clientes = Array.isArray(data) ? data : []
+        setResultados(clientes)
+        // Al comenzar una renovación programada, Supabase devuelve el nuevo vencimiento.
+        setSeleccionado(actual => actual?.renovacion_programada <= hoy
+          ? clientes.find(c => c.id === actual.id) ?? null
+          : actual)
       }
 
       setBuscando(false)
     }, 90)
 
     return () => { clearTimeout(temporizador); control.abort() }
-  }, [busqueda])
+  }, [busqueda, hoy])
 
   // El mensaje de éxito desaparece solo
   useEffect(() => {
@@ -366,7 +369,7 @@ useEffect(() => {
   }, [mensajeExito])
 
   async function registrarAsistencia() {
-    if (registrando || !seleccionado) return
+    if (registrando || !seleccionado || estadoEnRecepcion(seleccionado, fechaGuatemala()) !== 'vigente') return
 
     setRegistrando(true)
     setErrorAsistencia('')
@@ -398,9 +401,9 @@ useEffect(() => {
     setMensajeExito('')
   }
 
-  const estadoSeleccionado = seleccionado ? obtenerEstadoCliente(seleccionado) : null
+  const estadoSeleccionado = seleccionado ? estadoEnRecepcion(seleccionado, hoy) : null
   const renovacionProgramada = seleccionado?.renovacion_programada
-  const pagoAnticipado = estadoSeleccionado === 'vigente' && seleccionado.vencimiento > fechaLocal()
+  const pagoAnticipado = estadoSeleccionado === 'vigente'
   const asistenciaDuplicada = errorAsistencia?.includes('ya registró su asistencia hoy')
 
   if (turnoTerminado) {
@@ -658,7 +661,7 @@ useEffect(() => {
             {!seleccionado && resultados.length > 0 && (
               <ul className="pi-lista">
                 {resultados.map(cliente => {
-                  const estado = obtenerEstadoCliente(cliente)
+                  const estado = estadoEnRecepcion(cliente, hoy)
 
                   return (
                     <li key={cliente.id}>
@@ -758,7 +761,7 @@ useEffect(() => {
                     cliente={seleccionado} turno={turno.turno_id} operador={perfil.id} SelectorOpcion={SelectorOpcion}
                     anticipado={pagoAnticipado} bloqueado={Boolean(renovacionProgramada)}
                     onCobro={registro => {
-                      const programada = registro.fechaInicio > fechaLocal() ? registro.fechaInicio : null
+                      const programada = registro.fechaInicio > fechaGuatemala() ? registro.fechaInicio : null
                       const actualizado = {
                         ...seleccionado, activo: true, vigente: programada ? seleccionado.vigente : true,
                         vencimiento: programada ? registro.vigenciaActualHasta || seleccionado.vencimiento : registro.fechaFin,

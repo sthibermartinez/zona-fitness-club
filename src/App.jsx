@@ -15,7 +15,8 @@ import { useNotificaciones } from './useNotificaciones'
 import Mediciones from './Mediciones'
 import CorteCaja from './CorteCaja'
 import { cargarReporteMensual, cargarVentasCajaDelMes, resumirAsistencia } from './datosReporteMensual'
-import { calcularCicloMensual, diaDelMes, sumarMesesCalendario } from './vigenciaMembresia'
+import { useFechaGuatemala } from './useFechaGuatemala'
+import { calcularVencimiento, membresiaVigente, calcularCicloMensual, diaDelMes, sumarMesesCalendario } from './vigenciaMembresia'
 import { Fragment, useState, useEffect, useRef, useCallback } from 'react'
 import {
   LayoutDashboard, Users, CalendarCheck, CreditCard, Ruler,
@@ -113,14 +114,6 @@ function diferenciaDias(fechaDesde, fechaHasta) {
   const desde = new Date(`${fechaDesde}T12:00:00`)
   const hasta = new Date(`${fechaHasta}T12:00:00`)
   return Math.round((hasta - desde) / 86400000)
-}
-
-function calcularVencimiento(fecha, tipo) {
-  if (!fecha) return ''
-  if (tipo === 'Mensual') return sumarMesesCalendario(fecha, 1)
-  // El día de pago cuenta como el día 1: 15 días en total = fecha de pago + 14
-  if (tipo === 'Quincenal') return sumarDias(fecha, 14)
-  return ''
 }
 
 function obtenerHistorial(cliente) {
@@ -817,7 +810,9 @@ const [cobrarInscripcion, setCobrarInscripcion] = useState(false)
     }
   ]))
   const { notificaciones, notificar } = useNotificaciones()
-  const [fechaLargaHoy] = useState(() => new Intl.DateTimeFormat('es-GT', { dateStyle: 'full', timeZone: 'America/Guatemala' }).format(new Date()))
+  const hoyMembresias = useFechaGuatemala()
+  const fechaLargaHoy = new Intl.DateTimeFormat('es-GT', { dateStyle: 'full', timeZone: 'UTC' })
+    .format(new Date(hoyMembresias))
   const [beneficiosMedicion, setBeneficiosMedicion] = useState([])
 
   const [promocionExpandida, setPromocionExpandida] = useState(null)
@@ -957,7 +952,7 @@ useEffect(() => {
   const [formulario, setFormulario] = useState({
     nombre: '',
     telefono: '',
-    fechaInicio: obtenerFecha(),
+    fechaInicio: fechaGuatemala(),
     tipo: 'Mensual',
     precio: '200',
     metodoPago: 'Efectivo',
@@ -969,7 +964,7 @@ useEffect(() => {
     tipo: 'Mensual',
     metodoPago: 'Efectivo',
     promocion: '',
-    fechaPago: obtenerFecha(),
+    fechaPago: fechaGuatemala(),
     fechaInicioManual: ''
   })
 
@@ -1102,8 +1097,8 @@ useEffect(() => {
     normalizarBusqueda(`${cliente.nombre} ${cliente.telefono} ${familiaDe(cliente.id)?.telefono || ''}`).includes(normalizarBusqueda(busqueda))
   )
 
-  const clientesActivos = fichasClientes.filter(cliente => cliente.vencimiento >= obtenerFecha())
-  const clientesVencidos = fichasClientes.filter(cliente => cliente.vencimiento < obtenerFecha())
+  const clientesActivos = fichasClientes.filter(cliente => membresiaVigente(cliente.vencimiento, hoyMembresias))
+  const clientesVencidos = fichasClientes.filter(cliente => !membresiaVigente(cliente.vencimiento, hoyMembresias))
 
   const ingresosMes = clientes.reduce((total, cliente) => {
     const historial = obtenerHistorial(cliente)
@@ -1136,11 +1131,11 @@ useEffect(() => {
 
   const ingresosMesTotal = ingresosMes + ingresosMembresiasCajaMesActual + ingresosVentasDiariasMes
 
-  const fechaPagoRenovacion = formularioRenovacion.fechaPago || obtenerFecha()
+  const fechaPagoRenovacion = formularioRenovacion.fechaPago || hoyMembresias
   const inicioRenovacionAnterior = clienteRenovando
     ? formularioRenovacion.modalidad === 'anticipado' &&
-      clienteRenovando.vencimiento >= obtenerFecha()
-      ? sumarDias(clienteRenovando.vencimiento, 1)
+      membresiaVigente(clienteRenovando.vencimiento, hoyMembresias)
+      ? clienteRenovando.vencimiento
       : formularioRenovacion.fechaInicioManual || fechaPagoRenovacion
     : fechaPagoRenovacion
 
@@ -1162,7 +1157,7 @@ useEffect(() => {
   const promocionRenovacion = promocionesDisponiblesRenovacion.find(promo => promo.nombre === formularioRenovacion.promocion)
   const renovacionNavidena = promocionRenovacion?.aplicaA === tipoPaqueteNavidad
   const paqueteRenovacion = renovacionNavidena
-    ? registrarPaquete(clienteRenovando, promocionRenovacion, formularioRenovacion.fechaPago || obtenerFecha()) : null
+    ? registrarPaquete(clienteRenovando, promocionRenovacion, formularioRenovacion.fechaPago || hoyMembresias) : null
   const fechaInicioRenovacion = paqueteRenovacion?.fechaInicio ?? inicioRenovacionNormal
 
   // La promoción reemplaza la tarifa (también el precio especial); nunca se acumulan.
@@ -1185,12 +1180,11 @@ useEffect(() => {
     const coincideBusqueda = normalizarBusqueda(`${cliente.nombre} ${cliente.telefono} ${familiaDe(cliente.id)?.telefono || ''}`).includes(normalizarBusqueda(busqueda))
 
     const inactivo = cliente.activo === false
-    const vencida = cliente.vencimiento < obtenerFecha()
-    const vigente = cliente.vencimiento >= obtenerFecha()
+    const vigente = membresiaVigente(cliente.vencimiento, hoyMembresias)
 
     let coincideFiltro = true
     if (filtroMembresias === 'Activas') coincideFiltro = vigente && !inactivo
-    if (filtroMembresias === 'Vencidas') coincideFiltro = vencida && !inactivo
+    if (filtroMembresias === 'Vencidas') coincideFiltro = !vigente && !inactivo
     if (filtroMembresias === 'Inactivas') coincideFiltro = inactivo
 
     return coincideBusqueda && coincideFiltro
@@ -1585,7 +1579,7 @@ const nombreMesReporte = mesGenerado
   : ''
   const clientesPorVencer = fichasClientes
     .filter(cliente => {
-      const diasRestantes = diferenciaDias(obtenerFecha(), cliente.vencimiento)
+      const diasRestantes = diferenciaDias(hoyMembresias, cliente.vencimiento)
       return cliente.activo !== false && diasRestantes >= -3 && diasRestantes <= 3
     })
     .sort((a, b) => a.vencimiento.localeCompare(b.vencimiento))
@@ -1593,7 +1587,7 @@ const nombreMesReporte = mesGenerado
   const pagosPendientes = fichasClientes
     .filter(cliente =>
       cliente.activo !== false &&
-      cliente.vencimiento <= sumarDias(obtenerFecha(), 3)
+      cliente.vencimiento <= sumarDias(hoyMembresias, 3)
     )
     .sort((a, b) => a.vencimiento.localeCompare(b.vencimiento))
 
@@ -1601,7 +1595,7 @@ const nombreMesReporte = mesGenerado
     [-3, 'Hace tres días'], [-2, 'Antier'], [-1, 'Ayer'],
     [0, 'Hoy'], [1, 'Mañana'], [2, 'Pasado mañana']
   ].map(([dias, etiqueta]) => {
-    const fecha = sumarDias(obtenerFecha(), dias)
+    const fecha = sumarDias(hoyMembresias, dias)
     return { etiqueta, fecha, clientes: pagosPendientes.filter(cliente => cliente.vencimiento === fecha) }
   }).filter(grupo => grupo.clientes.length > 0)
 
@@ -1616,14 +1610,14 @@ const nombreMesReporte = mesGenerado
   }
 
   function obtenerRecordatorioEnviado(cliente) {
-    const dias = diferenciaDias(obtenerFecha(), cliente.vencimiento)
+    const dias = diferenciaDias(hoyMembresias, cliente.vencimiento)
     const clave = `${cliente.vencimiento}-${dias}`
     return (cliente.recordatoriosEnviados || []).find(registro => registro.clave === clave)
   }
 
   function obtenerAvisoPendiente(cliente) {
     if (cliente.activo === false || obtenerRecordatorioEnviado(cliente)) return null
-    const diasRestantes = diferenciaDias(obtenerFecha(), cliente.vencimiento)
+    const diasRestantes = diferenciaDias(hoyMembresias, cliente.vencimiento)
     const configuracion = configuracionAvisos.find(
       aviso => aviso.diasAntes === diasRestantes && aviso.activo
     )
@@ -1770,7 +1764,7 @@ const nombreMesReporte = mesGenerado
   setFormulario({
     nombre: '',
     telefono: '',
-    fechaInicio: obtenerFecha(),
+    fechaInicio: fechaGuatemala(),
     tipo: 'Mensual',
     precio: '200',
     metodoPago: 'Efectivo',
@@ -1861,7 +1855,7 @@ const nombreMesReporte = mesGenerado
       return
     }
 
-    if (altaNavidena && formulario.fechaInicio > obtenerFecha()) {
+    if (altaNavidena && formulario.fechaInicio > hoyMembresias) {
       setAviso({ tipo: 'fecha', titulo: 'Fecha de pago no válida', mensaje: 'Registra la fecha real en que se recibió el pago del paquete.' })
       return
     }
@@ -1943,7 +1937,7 @@ const nombreMesReporte = mesGenerado
       metodoPago: formulario.metodoPago,
       promocion: promocionSeleccionada?.nombre || '',
       fechaPago: formulario.fechaInicio,
-      fechaRegistro: obtenerFecha(),
+      fechaRegistro: fechaGuatemala(),
       incluyeInscripcion: Boolean(promocionInscripcion) || cobrarInscripcion,
       ...(promocionInscripcion && { promocionInscripcion, cuotaInscripcion: cuotaInscripcionAlta }),
       modalidad: 'Inscripción inicial',
@@ -1994,7 +1988,7 @@ const nombreMesReporte = mesGenerado
     setFormulario({
       nombre: '',
       telefono: '',
-      fechaInicio: obtenerFecha(),
+      fechaInicio: fechaGuatemala(),
       tipo: 'Mensual',
       precio: '200',
       metodoPago: 'Efectivo',
@@ -2012,7 +2006,7 @@ const nombreMesReporte = mesGenerado
   }
 
   function abrirRenovacion(cliente) {
-    const vigente = cliente.vencimiento >= obtenerFecha()
+    const vigente = membresiaVigente(cliente.vencimiento, hoyMembresias)
     setClienteRenovando(cliente)
 
     const tipoAnterior = obtenerUltimaMembresia(cliente)?.tipo || cliente.tipo
@@ -2021,7 +2015,7 @@ const nombreMesReporte = mesGenerado
       tipo: tipoAnterior === 'Quincenal' ? 'Quincenal' : 'Mensual',
       metodoPago: 'Efectivo',
       promocion: '',
-      fechaPago: obtenerFecha(),
+      fechaPago: fechaGuatemala(),
       fechaInicioManual: ''
     })
 
@@ -2035,7 +2029,7 @@ const nombreMesReporte = mesGenerado
       tipo: 'Mensual',
       metodoPago: 'Efectivo',
       promocion: '',
-      fechaPago: obtenerFecha(),
+      fechaPago: fechaGuatemala(),
       fechaInicioManual: ''
     })
   }
@@ -2051,7 +2045,7 @@ const nombreMesReporte = mesGenerado
       return
     }
 
-    const vigente = clienteActual.vencimiento >= obtenerFecha()
+    const vigente = membresiaVigente(clienteActual.vencimiento, hoyMembresias)
 
     if (renovacionNavidena && clienteActual.tipo === tipoPaqueteNavidad && vigente) {
       setAviso({ tipo: 'fecha', titulo: 'Paquete ya registrado', mensaje: 'Esta persona ya tiene un paquete navideño vigente o programado.' })
@@ -2059,7 +2053,7 @@ const nombreMesReporte = mesGenerado
     }
 
     if (!renovacionNavidena && clienteActual.tipo === tipoPaqueteNavidad &&
-        (obtenerFecha() < clienteActual.fechaInicio || (vigente && formularioRenovacion.modalidad !== 'anticipado'))) {
+        (hoyMembresias < clienteActual.fechaInicio || (vigente && formularioRenovacion.modalidad !== 'anticipado'))) {
       setAviso({ tipo: 'fecha', titulo: 'El paquete ya está pagado', mensaje: 'La siguiente renovación debe comenzar después de que termine el paquete navideño.' })
       return
     }
@@ -2073,9 +2067,9 @@ const nombreMesReporte = mesGenerado
       return
     }
 
-    const fechaPagoSeleccionada = formularioRenovacion.fechaPago || obtenerFecha()
+    const fechaPagoSeleccionada = formularioRenovacion.fechaPago || hoyMembresias
 
-    if (fechaPagoSeleccionada > obtenerFecha()) {
+    if (fechaPagoSeleccionada > fechaGuatemala()) {
       setAviso({
         tipo: 'fecha',
         titulo: 'Fecha de pago no válida',
@@ -2115,7 +2109,7 @@ const nombreMesReporte = mesGenerado
       metodoPago: formularioRenovacion.metodoPago,
       promocion: promocionRenovacion?.nombre || '',
       fechaPago: fechaPagoSeleccionada,
-      fechaRegistro: obtenerFecha(),
+      fechaRegistro: fechaGuatemala(),
       modalidad: vigente && formularioRenovacion.modalidad === 'anticipado'
         ? 'Pago anticipado'
         : 'Renovación normal',
@@ -2438,15 +2432,15 @@ const nombreMesReporte = mesGenerado
   function estadoMembresia(cliente) {
     if (cliente.archivado) return 'Archivado'
     if (cliente.activo === false) return 'Inactivo'
-    if (cliente.tipo === tipoPaqueteNavidad && cliente.fechaInicio > obtenerFecha() &&
-        (!cliente.vigenciaAnteriorHasta || cliente.vigenciaAnteriorHasta < obtenerFecha())) return 'Programada'
-    if (cliente.vencimiento < obtenerFecha()) return 'Vencida'
+    if (cliente.tipo === tipoPaqueteNavidad && cliente.fechaInicio > hoyMembresias &&
+        !membresiaVigente(cliente.vigenciaAnteriorHasta, hoyMembresias)) return 'Programada'
+    if (!membresiaVigente(cliente.vencimiento, hoyMembresias)) return 'Vencida'
     return 'Vigente'
   }
 
   function textoVencimiento(cliente) {
-    const dias = diferenciaDias(obtenerFecha(), cliente.vencimiento)
-    if (dias === 0) return 'Vence hoy'
+    const dias = diferenciaDias(hoyMembresias, cliente.vencimiento)
+    if (dias === 0) return 'Venció hoy'
     if (dias === 1) return 'Vence mañana'
     if (dias > 1) return `Vence en ${dias} días`
     return `Venció hace ${Math.abs(dias)} días`
@@ -2719,9 +2713,9 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
               ) : (
                 <div className="reminder-list">
                   {[
-                    ['Vencen hoy', cliente => cliente.vencimiento === obtenerFecha()],
-                    ['Vencen pronto', cliente => cliente.vencimiento > obtenerFecha()],
-                    ['Ya vencieron', cliente => cliente.vencimiento < obtenerFecha()]
+                    ['Vencieron hoy', cliente => cliente.vencimiento === hoyMembresias],
+                    ['Vencen pronto', cliente => membresiaVigente(cliente.vencimiento, hoyMembresias)],
+                    ['Vencieron antes de hoy', cliente => cliente.vencimiento < hoyMembresias]
                   ].map(([titulo, filtrar]) => {
                     const personas = clientesPorVencer.filter(filtrar)
                     return personas.length > 0 && <section key={titulo}>
@@ -2829,7 +2823,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                     setFormulario({
                       nombre: '',
                       telefono: '',
-                      fechaInicio: obtenerFecha(),
+                      fechaInicio: fechaGuatemala(),
                       tipo: 'Mensual',
                       precio: '200',
                       metodoPago: 'Efectivo',
@@ -3091,7 +3085,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   </thead>
                   <tbody>
                     {clientesFiltrados.map(cliente => {
-                      const activo = cliente.vencimiento >= obtenerFecha()
+                      const activo = membresiaVigente(cliente.vencimiento, hoyMembresias)
                       const expandido = clienteExpandido === cliente.id
 
                       return (
@@ -3186,12 +3180,12 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
             <div className="stats">
               <div className="stat-card">
                 <p>Membresías vigentes</p>
-                <h2>{fichasClientes.filter(c => c.vencimiento >= obtenerFecha() && c.activo !== false).length}</h2>
+                <h2>{clientesActivos.filter(c => c.activo !== false).length}</h2>
                 <small>Clientes al día</small>
               </div>
               <div className="stat-card">
                 <p>Membresías vencidas</p>
-                <h2>{fichasClientes.filter(c => c.vencimiento < obtenerFecha() && c.activo !== false).length}</h2>
+                <h2>{clientesVencidos.filter(c => c.activo !== false).length}</h2>
                 <small>Pendientes de renovación</small>
               </div>
               <div className="stat-card">
@@ -3807,8 +3801,8 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                             <small className="client-promo-label">{textoVencimiento(cliente)}</small>
                           </td>
                           <td>
-                            <span className={cliente.vencimiento < obtenerFecha() ? 'status-expired' : 'status-upcoming'}>
-                              {cliente.vencimiento < obtenerFecha() ? 'Vencida' : 'Por vencer'}
+                            <span className={!membresiaVigente(cliente.vencimiento, hoyMembresias) ? 'status-expired' : 'status-upcoming'}>
+                              {!membresiaVigente(cliente.vencimiento, hoyMembresias) ? 'Vencida' : 'Por vencer'}
                             </span>
                           </td>
                           <td>
@@ -4632,7 +4626,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   <SelectorOpcion
                     value={formularioRenovacion.modalidad === 'anticipado' ? 'Pago anticipado' : 'Renovación normal'}
                     options={
-                      clienteRenovando.vencimiento >= obtenerFecha()
+                      membresiaVigente(clienteRenovando.vencimiento, hoyMembresias)
                         ? ['Pago anticipado', 'Renovación normal']
                         : ['Renovación normal']
                     }
@@ -4646,7 +4640,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                 </label>
 
                 {formularioRenovacion.modalidad === 'anticipado' &&
-                  clienteRenovando.vencimiento >= obtenerFecha() && (
+                  membresiaVigente(clienteRenovando.vencimiento, hoyMembresias) && (
                     <p className="renewal-note">
                       <Check size={15} />
                       Se conservarán los días que todavía tiene disponibles.
@@ -4706,7 +4700,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                   Fecha de pago
                   <SelectorFecha
                     value={formularioRenovacion.fechaPago}
-                    fechaMaxima={obtenerFecha()}
+                    fechaMaxima={hoyMembresias}
                     onChange={fecha => setFormularioRenovacion(actual => ({
                       ...actual,
                       fechaPago: fecha,
@@ -4765,7 +4759,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                 <h4>Resumen de la nueva membresía</h4>
                 <div>
                   <span>Fecha de pago</span>
-                  <strong>{formatearFecha(formularioRenovacion.fechaPago || obtenerFecha())}</strong>
+                  <strong>{formatearFecha(formularioRenovacion.fechaPago || hoyMembresias)}</strong>
                 </div>
                 <div>
                   <span>Inicio de la membresía</span>

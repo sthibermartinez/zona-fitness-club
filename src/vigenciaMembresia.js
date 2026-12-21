@@ -1,3 +1,26 @@
+// Fechas ISO del gimnasio. El vencimiento es el primer día sin cobertura.
+export function membresiaVigente(vencimiento, hoy) {
+  return Boolean(vencimiento && vencimiento > hoy)
+}
+
+export function estadoEnRecepcion(cliente, hoy) {
+  if (!cliente.activo) return 'inactivo'
+  if (!cliente.vencimiento) return 'pendiente'
+  if (!membresiaVigente(cliente.vencimiento, hoy)) return 'vencida'
+  return cliente.vigente ? 'vigente' : 'pendiente'
+}
+
+export function calcularVencimiento(fecha, tipo) {
+  if (!fecha) return ''
+  if (tipo === 'Mensual') return sumarMesesCalendario(fecha, 1)
+  if (tipo === 'Quincenal') {
+    const fin = new Date(fecha + 'T00:00:00Z')
+    fin.setUTCDate(fin.getUTCDate() + 15)
+    return fin.toISOString().slice(0, 10)
+  }
+  return ''
+}
+
 export const diaDelMes = fecha => Number(fecha?.slice(8, 10))
 
 export function sumarMesesCalendario(fecha, meses, dia = diaDelMes(fecha)) {
