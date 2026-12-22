@@ -3,7 +3,7 @@ import { fechaGuatemala } from './reglasPrecios'
 import { useFechaGuatemala } from './useFechaGuatemala'
 import { EntradaSinFicha } from './EntradasPendientes'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Users, Sun, Moon, UserCheck, Ruler, BookOpen, ShoppingBag } from 'lucide-react'
+import { Users, UserRound, UserPlus, Sun, Moon, UserCheck, Ruler, BookOpen, ShoppingBag } from 'lucide-react'
 import { BarraInferior } from './BarraInferior'
 import { supabase } from './supabase'
 import './PanelInstructores.css'
@@ -110,7 +110,7 @@ function InstruccionesInstructores() {
         <ol>
           <li>Busca al cliente por nombre, apellido o teléfono. Si su membresía está <strong>Vigente</strong>, pulsa <strong>Registrar asistencia</strong>.</li>
           <li>Si está <strong>Vencida</strong> y solo quiere entrar por el día, pulsa <strong>Pagar visita · Q15</strong>. Confirma cuando recibas el efectivo. El sistema guarda el cobro y la asistencia.</li>
-          <li>Si la persona no tiene ficha y viene de visita, pulsa <strong>Agregar visita</strong>, indica su nombre y dos apellidos y agrégala a la cuenta. Termina el cobro en caja para registrar su entrada.</li>
+          <li>Si la persona no tiene ficha y viene de visita, búscala por su nombre: si ya vino antes, toca su nombre en la lista; si no aparece, pulsa <strong>Agregar cliente</strong>, revisa su nombre y dos apellidos y agrégala a la cuenta. Termina el cobro en caja para registrar su entrada.</li>
         </ol>
       </details>
 
@@ -182,6 +182,8 @@ useEffect(() => {
   const [busqueda, setBusqueda] = useState('')
   const [resultados, setResultados] = useState([])
   const [buscando, setBuscando] = useState(false)
+  // Visitantes guardados que coinciden con la misma búsqueda de clientes.
+  const [visitas, setVisitas] = useState({ texto: '', lista: [], error: '' })
   const [errorBusqueda, setErrorBusqueda] = useState('')
   const [seleccionado, setSeleccionado] = useState(null)
   const [registrando, setRegistrando] = useState(false)
@@ -360,6 +362,23 @@ useEffect(() => {
 
     return () => { clearTimeout(temporizador); control.abort() }
   }, [busqueda, hoy])
+
+  // La misma barra busca visitantes guardados (solo si el texto tiene letras).
+  useEffect(() => {
+    const texto = busqueda.trim().replace(/\s+/g, ' ')
+    if (texto.length < 2 || !/\p{L}/u.test(texto)) return
+    const control = new AbortController()
+    const temporizador = setTimeout(async () => {
+      const { data, error: errorRpc } = await supabase.rpc('buscar_visitantes', { p_texto: texto })
+        .abortSignal(control.signal)
+      if (control.signal.aborted) return
+      setVisitas({ texto, lista: errorRpc ? [] : data || [],
+        error: errorRpc ? 'No se pudieron buscar los visitantes. Revisa tu conexión a internet.' : '' })
+    }, 90)
+    return () => { clearTimeout(temporizador); control.abort() }
+  }, [busqueda])
+  const visitantesEncontrados = visitas.texto === busqueda.trim().replace(/\s+/g, ' ') ? visitas.lista : []
+  const errorVisitantes = visitas.texto === busqueda.trim().replace(/\s+/g, ' ') ? visitas.error : ''
 
   // El mensaje de éxito desaparece solo
   useEffect(() => {
@@ -612,11 +631,6 @@ useEffect(() => {
                 </div>
               </form>
             ) : <>
-              <button type="button" className="pi-boton pi-boton-primario caja-acceso-visita"
-                onClick={() => setBorradorVisita({ nombre: !seleccionado && resultados.length === 0 && /\p{L}/u.test(busqueda) ? busqueda.trim() : '' })}>
-                Agregar visita
-              </button>
-
             <input
               type="search"
               className="pi-buscador"
@@ -644,8 +658,10 @@ useEffect(() => {
 
             {buscando && <p className="pi-texto">Buscando...</p>}
 
-            {!buscando && !errorBusqueda && busqueda.trim().length >= 2 && resultados.length === 0 && (
-              <p className="pi-texto">No se encontraron clientes con ese dato.</p>
+            {errorVisitantes && <p className="pi-error">{errorVisitantes}</p>}
+
+            {!buscando && !errorBusqueda && busqueda.trim().length >= 2 && resultados.length === 0 && visitantesEncontrados.length === 0 && (
+              <p className="pi-texto">No se encontraron clientes ni visitantes con ese dato.</p>
             )}
 
             {!seleccionado && <EntradaSinFicha key={turno.turno_id} turno={turno.turno_id} />}
@@ -683,6 +699,40 @@ useEffect(() => {
                   )
                 })}
               </ul>
+            )}
+
+            {!seleccionado && visitantesEncontrados.length > 0 && (
+              <ul className="pi-lista pi-lista-visitantes" aria-label="Visitantes guardados">
+                {visitantesEncontrados.map(persona => (
+                  <li key={persona.id}>
+                    <button
+                      type="button"
+                      className="pi-cliente"
+                      onClick={() => {
+                        setSolicitudVisita({ ...persona })
+                        setMensajeExito(`${persona.nombre} se agregó como visita a la cuenta. Cóbrala en la caja.`)
+                        setBusqueda('')
+                        setResultados([])
+                      }}
+                    >
+                      <span className="pi-cliente-icono"><UserRound size={22} /></span>
+                      <span className="pi-cliente-datos">
+                        <strong>{persona.nombre}</strong>
+                        <small>Visitante · {persona.visitas_cobradas} {Number(persona.visitas_cobradas) === 1 ? 'visita' : 'visitas'}</small>
+                      </span>
+                      <span className="pi-insignia pi-insignia-visita">Agregar visita</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {!seleccionado && !buscando && !errorBusqueda && resultados.length === 0
+              && busqueda.trim().length >= 2 && /\p{L}/u.test(busqueda) && (
+              <button type="button" className="pi-boton pi-boton-primario caja-acceso-visita pi-agregar-cliente"
+                onClick={() => setBorradorVisita({ nombre: busqueda.trim().replace(/\s+/g, ' ') })}>
+                <UserPlus size={18} aria-hidden="true" /> Agregar cliente
+              </button>
             )}
 
             {seleccionado && (

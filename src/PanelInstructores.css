@@ -436,6 +436,38 @@
   color: var(--pi-cerrado-texto);
 }
 
+/* Visitante guardado encontrado con la misma barra de búsqueda */
+.pi-insignia-visita {
+  border: 2px solid var(--pi-amarillo);
+  color: inherit;
+  padding: 4px 12px;
+}
+
+.pi-agregar-cliente {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* En celular el estado baja debajo del nombre para no partirlo palabra por palabra */
+@media (max-width: 480px) {
+  .pi-cliente {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding: 12px 14px;
+  }
+
+  .pi-cliente-datos {
+    flex: 1 1 calc(100% - 62px);
+    min-width: 0;
+  }
+
+  .pi-cliente .pi-insignia {
+    margin-left: 62px;
+  }
+}
+
 .pi-verificacion {
   margin-top: 18px;
 }
