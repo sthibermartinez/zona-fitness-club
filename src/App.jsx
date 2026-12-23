@@ -730,6 +730,7 @@ useEffect(() => {
   }
 
  const [seccion, setSeccion] = useState('Inicio')
+ const [contandoEfectivo, setContandoEfectivo] = useState(false)
  const [menuMovilAbierto, setMenuMovilAbierto] = useState(false)
  const [hojaMasAbierta, setHojaMasAbierta] = useState(false)
  const cerrarHojaMas = useCallback(() => setHojaMasAbierta(false), [])
@@ -4396,8 +4397,8 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
               </button>
             </div>
 
-            <CajaTurno operador={user.id} administrador SelectorOpcion={SelectorOpcion} />
-            <CierreEfectivo SelectorFecha={SelectorFecha} />
+            <CajaTurno operador={user.id} administrador SelectorOpcion={SelectorOpcion} ocultarVentas={contandoEfectivo} />
+            <CierreEfectivo alContar={setContandoEfectivo} SelectorMes={SelectorMes} />
 
             {mostrarNuevoProducto && (
               <div className="content-card form-card daily-product-form">

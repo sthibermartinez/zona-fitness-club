@@ -271,7 +271,14 @@ function HistorialVentasFelynx({ revision }) {
   </section>
 }
 
-export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, administrador = false, SelectorOpcion }) {
+// Por qué el cierre de efectivo oculta las ventas (ocultarVentas trae la clave; true equivale a «contando»).
+const MOTIVO_OCULTA = {
+  contando: 'mientras cuentas el efectivo, hasta confirmar el cierre.',
+  revisando: 'mientras se revisa si hay un cierre de efectivo pendiente.',
+  error: 'porque no se pudo revisar el cierre de efectivo. Reintenta en «Cierre de efectivo por turno».',
+}
+
+export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, administrador = false, SelectorOpcion, ocultarVentas = false }) {
   const [catalogo, setCatalogo] = useState([])
   const [turnos, setTurnos] = useState([])
   const [turnoElegido, setTurnoElegido] = useState('')
@@ -517,8 +524,12 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
         </button>
       </div>
     </form>
-    <HistorialCaja revision={revision} soloUltima={!administrador} turnoFiltro={turnoSeleccionado ? turnoElegido : ''} turnos={opcionesTurno} />
-    {administrador && <HistorialVentasFelynx revision={revision} />}
+    {ocultarVentas
+      ? <div className="caja-historial"><div className="caja-hoja-titulo"><div><h3>Hoja de caja</h3><p>Oculta {MOTIVO_OCULTA[ocultarVentas] || MOTIVO_OCULTA.contando}</p></div></div></div>
+      : <HistorialCaja revision={revision} soloUltima={!administrador} turnoFiltro={turnoSeleccionado ? turnoElegido : ''} turnos={opcionesTurno} />}
+    {administrador && (ocultarVentas
+      ? <section className="caja-historial felynx-caja"><div className="caja-hoja-titulo"><div><h3>Ventas Felynx</h3><p>Ocultas {MOTIVO_OCULTA[ocultarVentas] || MOTIVO_OCULTA.contando}</p></div></div></section>
+      : <HistorialVentasFelynx revision={revision} />)}
     </section>
     </div>}
   </>

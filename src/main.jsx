@@ -1,3 +1,5 @@
+// Primero: alternativas para navegadores viejos o sin HTTPS (crypto.randomUUID).
+import './compatibilidad'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 // Bootstrap: solo la cuadrícula y las utilidades (sin reinicio global ni componentes),
