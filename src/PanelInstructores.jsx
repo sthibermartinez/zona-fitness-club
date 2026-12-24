@@ -3,11 +3,12 @@ import { fechaGuatemala } from './reglasPrecios'
 import { useFechaGuatemala } from './useFechaGuatemala'
 import { EntradaSinFicha } from './EntradasPendientes'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Users, UserRound, UserPlus, Sun, Moon, UserCheck, Ruler, BookOpen, ShoppingBag } from 'lucide-react'
+import { Users, UserRound, UserPlus, Sun, Moon, UserCheck, Ruler, BookOpen, ShoppingBag, Vault } from 'lucide-react'
 import { BarraInferior } from './BarraInferior'
 import { supabase } from './supabase'
 import './PanelInstructores.css'
 import Mediciones from './Mediciones'
+import { CajaRecepcion } from './CajaDiaria'
 import RenovarRecepcion from './RenovarRecepcion'
 import PagarVisitaCliente from './PagarVisitaCliente'
 import CajaTurno, { avisarVentaRegistrada, Visitante, nombreVisitanteValido } from './CajaTurno'
@@ -159,6 +160,7 @@ function PanelInstructores({ perfil, SelectorOpcion, SelectorFecha }) {
   const [mostrarMediciones, setMostrarMediciones] = useState(false)
   const [mostrarInstrucciones, setMostrarInstrucciones] = useState(false)
   const [mostrarFelynx, setMostrarFelynx] = useState(false)
+  const [mostrarCaja, setMostrarCaja] = useState(false)
   const [ahora, setAhora] = useState(() => new Date())
 
 useEffect(() => {
@@ -483,31 +485,36 @@ useEffect(() => {
 
       <main className="pi-contenido">
         <nav className="pi-navegacion d-none d-lg-flex" aria-label="Panel del instructor">
-          <button type="button" aria-pressed={!mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx}
-            className={`pi-boton ${!mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
-            onClick={() => { setMostrarMediciones(false); setMostrarInstrucciones(false); setMostrarFelynx(false) }}>Asistencia y caja</button>
-          <button type="button" aria-pressed={mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx}
-            className={`pi-boton ${mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
-            onClick={() => { setMostrarMediciones(true); setMostrarInstrucciones(false); setMostrarFelynx(false) }}>Mediciones</button>
+          <button type="button" aria-pressed={!mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx && !mostrarCaja}
+            className={`pi-boton ${!mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx && !mostrarCaja ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
+            onClick={() => { setMostrarMediciones(false); setMostrarInstrucciones(false); setMostrarFelynx(false); setMostrarCaja(false) }}>Asistencia y caja</button>
+          <button type="button" aria-pressed={mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx && !mostrarCaja}
+            className={`pi-boton ${mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx && !mostrarCaja ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
+            onClick={() => { setMostrarMediciones(true); setMostrarInstrucciones(false); setMostrarFelynx(false); setMostrarCaja(false) }}>Mediciones</button>
           <button type="button" aria-pressed={mostrarInstrucciones}
             className={`pi-boton ${mostrarInstrucciones ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
-            onClick={() => { setMostrarInstrucciones(true); setMostrarFelynx(false) }}>Instrucciones</button>
+            onClick={() => { setMostrarInstrucciones(true); setMostrarFelynx(false); setMostrarCaja(false) }}>Instrucciones</button>
           <button type="button" aria-pressed={mostrarFelynx}
             className={`pi-boton ${mostrarFelynx ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
-            onClick={() => { setMostrarFelynx(true); setMostrarInstrucciones(false) }}>Accesorios fitness</button>
+            onClick={() => { setMostrarFelynx(true); setMostrarInstrucciones(false); setMostrarCaja(false) }}>Accesorios fitness</button>
+          <button type="button" aria-pressed={mostrarCaja}
+            className={`pi-boton ${mostrarCaja ? 'pi-boton-primario' : 'pi-boton-secundario'}`}
+            onClick={() => { setMostrarCaja(true); setMostrarInstrucciones(false); setMostrarFelynx(false) }}>Cierre de caja</button>
         </nav>
         <BarraInferior etiqueta="Panel del instructor" items={[
-          { clave: 'asistencia', etiqueta: 'Asistencia', titulo: 'Asistencia y caja', Icono: UserCheck, activo: !mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx,
-            alPulsar: () => { setMostrarMediciones(false); setMostrarInstrucciones(false); setMostrarFelynx(false); window.scrollTo(0, 0) } },
-          { clave: 'mediciones', etiqueta: 'Mediciones', Icono: Ruler, activo: mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx,
-            alPulsar: () => { setMostrarMediciones(true); setMostrarInstrucciones(false); setMostrarFelynx(false); window.scrollTo(0, 0) } },
+          { clave: 'asistencia', etiqueta: 'Asistencia', titulo: 'Asistencia y caja', Icono: UserCheck, activo: !mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx && !mostrarCaja,
+            alPulsar: () => { setMostrarMediciones(false); setMostrarInstrucciones(false); setMostrarFelynx(false); setMostrarCaja(false); window.scrollTo(0, 0) } },
+          { clave: 'mediciones', etiqueta: 'Mediciones', Icono: Ruler, activo: mostrarMediciones && !mostrarInstrucciones && !mostrarFelynx && !mostrarCaja,
+            alPulsar: () => { setMostrarMediciones(true); setMostrarInstrucciones(false); setMostrarFelynx(false); setMostrarCaja(false); window.scrollTo(0, 0) } },
           { clave: 'instrucciones', etiqueta: 'Guía', titulo: 'Instrucciones', Icono: BookOpen, activo: mostrarInstrucciones,
-            alPulsar: () => { setMostrarInstrucciones(true); setMostrarFelynx(false); window.scrollTo(0, 0) } },
+            alPulsar: () => { setMostrarInstrucciones(true); setMostrarFelynx(false); setMostrarCaja(false); window.scrollTo(0, 0) } },
           { clave: 'accesorios', etiqueta: 'Accesorios', titulo: 'Accesorios fitness', Icono: ShoppingBag, activo: mostrarFelynx && !mostrarInstrucciones,
-            alPulsar: () => { setMostrarFelynx(true); setMostrarInstrucciones(false); window.scrollTo(0, 0) } }
+            alPulsar: () => { setMostrarFelynx(true); setMostrarInstrucciones(false); setMostrarCaja(false); window.scrollTo(0, 0) } },
+          { clave: 'caja', etiqueta: 'Caja', titulo: 'Cierre de caja', Icono: Vault, activo: mostrarCaja,
+            alPulsar: () => { setMostrarCaja(true); setMostrarInstrucciones(false); setMostrarFelynx(false); window.scrollTo(0, 0) } }
         ]} />
         {mostrarInstrucciones && <InstruccionesInstructores />}
-        <div hidden={mostrarMediciones || mostrarInstrucciones || mostrarFelynx} className="pi-operacion-turno">
+        <div hidden={mostrarMediciones || mostrarInstrucciones || mostrarFelynx || mostrarCaja} className="pi-operacion-turno">
         <div className="pi-pagina-titulo">
           <h1>Asistencia</h1>
           <p>Registra asistencias y cobros con tu cuenta en el turno activo.</p>
@@ -842,7 +849,8 @@ useEffect(() => {
           solicitud={solicitudVisita} alCobrar={consultarTurno} SelectorOpcion={SelectorOpcion} />
         </div>
         {mostrarFelynx && <FelynxInstructor SelectorOpcion={SelectorOpcion} turnoId={!error && turno?.estado === 'abierto' ? turno.turno_id : null} />}
-        {mostrarMediciones && <div hidden={mostrarInstrucciones || mostrarFelynx}>
+        {mostrarCaja && <CajaRecepcion />}
+        {mostrarMediciones && <div hidden={mostrarInstrucciones || mostrarFelynx || mostrarCaja}>
           <div className={modoOscuro ? 'pi-mediciones dark-mode' : 'pi-mediciones'}>
             <Mediciones operador={perfil.id} turnoId={!error && turno?.estado === 'abierto' ? turno.turno_id : null} clientes={[]} SelectorOpcion={SelectorOpcion} SelectorFecha={SelectorFecha} />
           </div>

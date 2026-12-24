@@ -14,6 +14,7 @@ import { TarjetaPromocion, Notificaciones } from './ComponentesUI'
 import { useNotificaciones } from './useNotificaciones'
 import Mediciones from './Mediciones'
 import CorteCaja from './CorteCaja'
+import { CajaAdmin } from './CajaDiaria'
 import { cargarReporteMensual, cargarVentasCajaDelMes, resumirAsistencia } from './datosReporteMensual'
 import { useFechaGuatemala } from './useFechaGuatemala'
 import { calcularVencimiento, membresiaVigente, calcularCicloMensual, diaDelMes, sumarMesesCalendario } from './vigenciaMembresia'
@@ -24,7 +25,7 @@ import {
   ChevronRight, ChevronDown, Check, Trash2, X,
   AlertTriangle, Tag, Pencil, RefreshCw, UserX,
   UserCheck, History, MessageCircle, Bell, Settings,
-  Clock, Wallet, Menu, Droplet, Package, Landmark, UserCog, LayoutGrid, Receipt
+  Clock, Wallet, Menu, Droplet, Package, Landmark, UserCog, LayoutGrid, Receipt, Vault
 } from 'lucide-react'
 import { BarraInferior, HojaOpciones } from './BarraInferior'
 import {
@@ -637,6 +638,7 @@ const menuPrincipal = [
     { nombre: 'Pagos', icono: CreditCard },
     { nombre: 'Ventas diarias', icono: Wallet },
     { nombre: 'Corte de caja', icono: Receipt },
+    { nombre: 'Cierre de caja', icono: Vault },
     { nombre: 'Asistencia', icono: UserCheck },
     { nombre: 'Instructores', icono: Users },
     { nombre: 'Mediciones', icono: Ruler },
@@ -4384,6 +4386,7 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
 
         {/* MEDICIONES */}
         {seccion === 'Corte de caja' && puedeUsarCorte && <CorteCaja />}
+        {seccion === 'Cierre de caja' && <CajaAdmin />}
 
         {seccion === 'Ventas diarias' && (
           <>
