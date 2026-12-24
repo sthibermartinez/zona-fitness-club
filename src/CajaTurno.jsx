@@ -275,7 +275,7 @@ function HistorialVentasFelynx({ revision }) {
 const MOTIVO_OCULTA = {
   contando: 'mientras cuentas el efectivo, hasta confirmar el cierre.',
   revisando: 'mientras se revisa si hay un cierre de efectivo pendiente.',
-  error: 'porque no se pudo revisar el cierre de efectivo. Reintenta en «Cierre de efectivo por turno».',
+  error: 'porque no se pudo revisar el cierre de efectivo. Reintenta en «Cierre de efectivo».',
 }
 
 export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, administrador = false, SelectorOpcion, ocultarVentas = false }) {

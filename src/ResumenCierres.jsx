@@ -5,7 +5,8 @@ const NOMBRES_MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'jul
 const mesActual = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guatemala', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7)
 const nombreMes = mes => `${NOMBRES_MES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`
 const ultimoDia = mes => `${mes}-${String(new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`
-const nombreTurno = t => t.nombre || `Turno ${t.numero}`
+// Las filas traen sus cifras en «totales»: se aplanan para la tabla.
+const aplanar = filas => (filas || []).map(f => ({ ...f, ...f.totales }))
 const cuantos = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
 
 function neta(valor) {
@@ -27,7 +28,7 @@ function TablaResumen({ titulo, columna, filas, nombre, alVer }) {
           </thead>
           <tbody>
             {filas.map(fila => (
-              <tr key={fila.numero ?? fila.id ?? 'sin'}>
+              <tr key={fila.tipo ?? fila.persona ?? 'sin'}>
                 <td>{nombre(fila)}</td>
                 <td className="ce-numero">{fila.cierres}</td>
                 <td className="ce-numero">{fila.cuadraron}</td>
@@ -47,7 +48,7 @@ function TablaResumen({ titulo, columna, filas, nombre, alVer }) {
 
 export default function ResumenCierres({ SelectorMes, alVerCierres, revision }) {
   const [mes, setMes] = useState(mesActual)
-  const [numero, setNumero] = useState('')
+  const [tipo, setTipo] = useState('')
   const [persona, setPersona] = useState('')
   const [vuelta, setVuelta] = useState(0)
   const [datos, setDatos] = useState(null)
@@ -58,31 +59,31 @@ export default function ResumenCierres({ SelectorMes, alVerCierres, revision }) 
     let activa = true
     setCargando(true)
     setError('')
-    llamar('cierre_efectivo_resumen', { p_mes: `${mes}-01`, p_numero: numero ? Number(numero) : null, p_persona: persona || null })
+    llamar('cierre_efectivo_resumen', { p_mes: `${mes}-01`, p_tipo: tipo || null, p_persona: persona || null })
       .then(r => { if (activa) setDatos(r) })
       .catch(e => { if (activa) { setDatos(null); setError(e.message) } })
       .finally(() => { if (activa) setCargando(false) })
     return () => { activa = false }
-  }, [mes, numero, persona, revision, vuelta])
+  }, [mes, tipo, persona, revision, vuelta])
 
   function cambiarMes(nuevo) {
     setMes(nuevo)
-    setNumero('')
+    setTipo('')
     setPersona('')
   }
 
-  const turnos = datos?.turnos || []
+  const tipos = datos?.tipos || []
   const personas = datos?.personas || []
   const total = datos?.totales
-  const nombreDelTurno = n => { const t = turnos.find(x => String(x.numero) === String(n)); return t ? nombreTurno(t) : `Turno ${n}` }
+  const nombreDelTipo = v => tipos.find(x => x.valor === v)?.nombre || v
   const nombrePersona = id => personas.find(x => x.id === id)?.nombre || 'Sin nombre'
 
   function ver(otro = {}) {
-    const n = otro.numero ?? (numero ? Number(numero) : null)
+    const t = otro.tipo ?? (tipo || null)
     const p = otro.persona ?? (persona || null)
     alVerCierres({
-      desde: `${mes}-01`, hasta: ultimoDia(mes), numero: n, persona: p,
-      texto: [nombreMes(mes), n && nombreDelTurno(n), p && `cerrado por ${nombrePersona(p)}`].filter(Boolean).join(' · '),
+      desde: `${mes}-01`, hasta: ultimoDia(mes), tipo: t, persona: p,
+      texto: [nombreMes(mes), t && nombreDelTipo(t), p && `cerrado por ${nombrePersona(p)}`].filter(Boolean).join(' · '),
     })
   }
 
@@ -90,10 +91,10 @@ export default function ResumenCierres({ SelectorMes, alVerCierres, revision }) 
     <div className="ce-resumen" aria-busy={cargando}>
       <div className="ce-filtros">
         <div className="ce-campo"><span id="ce-resumen-mes">Mes</span><div role="group" aria-labelledby="ce-resumen-mes"><SelectorMes value={mes} onChange={cambiarMes} /></div></div>
-        <label className="ce-campo"><span>Turno</span>
-          <select value={numero} onChange={e => setNumero(e.target.value)}>
-            <option value="">Todos los turnos</option>
-            {turnos.map(t => <option key={t.numero} value={t.numero}>{nombreTurno(t)}</option>)}
+        <label className="ce-campo"><span>Corte</span>
+          <select value={tipo} onChange={e => setTipo(e.target.value)}>
+            <option value="">Todos los cortes</option>
+            {tipos.map(t => <option key={t.valor} value={t.valor}>{t.nombre}</option>)}
           </select>
         </label>
         <label className="ce-campo"><span>Cerrado por</span>
@@ -107,7 +108,7 @@ export default function ResumenCierres({ SelectorMes, alVerCierres, revision }) 
       {!datos && cargando && <p role="status">Cargando…</p>}
       {error && <p className="ce-error" role="alert">{error}<button type="button" className="ce-enlace" onClick={() => setVuelta(v => v + 1)}>Reintentar</button></p>}
 
-      {total && total.cierres === 0 && <p className="ce-nota" role="status">No hay cierres de efectivo en {nombreMes(datos.mes)}{numero || persona ? ' con estos filtros' : ''}.</p>}
+      {total && total.cierres === 0 && <p className="ce-nota" role="status">No hay cierres de efectivo en {nombreMes(datos.mes)}{tipo || persona ? ' con estos filtros' : ''}.</p>}
       {total && total.cierres > 0 && (
         <>
           <div className="ce-tarjetas">
@@ -118,9 +119,9 @@ export default function ResumenCierres({ SelectorMes, alVerCierres, revision }) 
             <article><span>Cierres con diferencia</span><strong>{total.con_diferencia}</strong><small>de {cuantos(total.cierres, 'cierre', 'cierres')}</small></article>
             <article><span>Con más de un conteo</span><strong>{total.recontados}</strong><small>Se usa el conteo final</small></article>
           </div>
-          <TablaResumen titulo="Por turno" columna="Turno" filas={datos.por_turno} nombre={nombreTurno} alVer={f => ver({ numero: f.numero })} />
-          <TablaResumen titulo="Por persona que cerró" columna="Cerrado por" filas={datos.por_persona} nombre={f => f.nombre || 'Sin nombre'} alVer={f => ver({ persona: f.id })} />
-          <p className="ce-nota">«Cerrado por» indica quién registró el cierre, no quién causó la diferencia. Cada turno cuenta una sola vez, con su último cierre.</p>
+          <TablaResumen titulo="Por corte" columna="Corte" filas={aplanar(datos.por_tipo)} nombre={f => f.nombre || nombreDelTipo(f.tipo)} alVer={f => ver({ tipo: f.tipo })} />
+          <TablaResumen titulo="Por persona que cerró" columna="Cerrado por" filas={aplanar(datos.por_persona)} nombre={f => f.nombre || 'Sin nombre'} alVer={f => ver({ persona: f.persona })} />
+          <p className="ce-nota">«Cerrado por» indica quién registró el cierre, no quién causó la diferencia. Cada corte cuenta una sola vez, con su último cierre.</p>
         </>
       )}
     </div>

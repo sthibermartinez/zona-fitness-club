@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CircleCheck, CircleMinus, CirclePlus } from 'lucide-react'
-import { DENOMINACIONES, TIPOS_MOVIMIENTO, llamar, moneda, momento, nombreTurno, resultado } from './montosCierre'
+import { DENOMINACIONES, TIPOS_MOVIMIENTO, claveCorte, llamar, moneda, momento, nombreCorte, periodoTexto, resultado } from './montosCierre'
 
 const ICONOS = { ok: CircleCheck, aviso: CirclePlus, error: CircleMinus }
 const SITUACIONES = {
   corregido: 'Corregido después',
   antes_reapertura: 'Antes de la reapertura',
-  anterior: 'Cierre anterior del turno',
+  anterior: 'Cierre anterior del mismo corte',
 }
 
 export function ResultadoGrande({ diferencia, contado, esperado, enfocar }) {
@@ -57,7 +57,7 @@ export function Desglose({ datos, contado, sencillo, diferencia }) {
         </dl>
       </section>
       <section>
-        <h5>Aparte, no cuenta como efectivo del turno</h5>
+        <h5>Aparte, no cuenta como efectivo del corte</h5>
         <dl className="ce-cuenta">
           <Fila nombre="Sencillo inicial" valor={sencillo == null ? 'No se anotó' : moneda(sencillo)} />
           {Object.entries(datos.otros_metodos || {}).map(([metodo, monto]) => (
@@ -130,10 +130,10 @@ export function FichaCierre({ cierre, enfocar, alAbrir }) {
         <Desglose datos={cierre.desglose} contado={cierre.contado} sencillo={cierre.sencillo_inicial} diferencia={cierre.diferencia} />
       )}
       <ListaConteos conteos={cierre.lista_conteos} />
-      <ListaConteos conteos={cierre.conteos_descartados} titulo="Conteos sin confirmar, antes de reabrir el turno" />
+      <ListaConteos conteos={cierre.conteos_descartados} titulo="Conteos sin confirmar, antes de reabrir" />
       {cierre.otros_cierres?.length > 0 && (
         <section className="ce-conteos">
-          <h5>Otros cierres de este turno</h5>
+          <h5>Otros cierres de este corte</h5>
           <ul>
             {cierre.otros_cierres.map(o => (
               <li key={o.id}>
@@ -179,7 +179,7 @@ export default function DetalleCierre({ id, alVolver, alAbrir, alCorregir, extra
     if (operacion.current?.texto !== texto) operacion.current = { texto, id: crypto.randomUUID() }
     try {
       await llamar('cierre_efectivo_corregir', { p_operacion: operacion.current.id, p_cierre: id, p_motivo: texto })
-      alCorregir(cierre.turno_id)
+      alCorregir(claveCorte({ fecha: cierre.corte_fecha, tipo: cierre.corte_tipo }))
     } catch (fallo) {
       setError(fallo.message)
     } finally {
@@ -194,10 +194,11 @@ export default function DetalleCierre({ id, alVolver, alAbrir, alCorregir, extra
       {!cierre && !error && <p role="status">Cargando cierre…</p>}
       {cierre && (
         <>
-          <h4 ref={titulo} tabIndex={-1}>{nombreTurno(cierre)}</h4>
+          <h4 ref={titulo} tabIndex={-1}>{nombreCorte({ ...cierre, fecha: cierre.corte_fecha || cierre.fecha })}</h4>
+          {cierre.periodo_desde && <p className="ce-nota">{periodoTexto(cierre.periodo_desde, cierre.periodo_hasta)}</p>}
           <FichaCierre cierre={cierre} alAbrir={alAbrir} />
           {extra?.(cierre)}
-          {cierre.situacion === 'vigente' && !corrigiendo && (
+          {cierre.situacion === 'vigente' && cierre.corte_tipo && !corrigiendo && (
             <div className="form-buttons">
               <button type="button" className="cancel-button" onClick={() => setCorrigiendo(true)}>Corregir este cierre</button>
             </div>

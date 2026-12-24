@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { DENOMINACIONES, TIPOS_MOVIMIENTO, centavos, llamar, moneda, momento, montoTexto, nombreTurno, pendientesDesdeCorte } from './montosCierre'
+import { DENOMINACIONES, TIPOS_MOVIMIENTO, centavos, claveCorte, corteDeClave, faltaParaLas15, llamar, moneda, momento, montoTexto, nombreCorte, pendientesDesdeCorte, periodoTexto } from './montosCierre'
 import { Desglose, FichaCierre, ListaConteos, ResultadoGrande } from './DetalleCierre'
 
-const CAMBIO = 'Los movimientos del turno cambiaron mientras revisabas. Revisa el resumen actualizado y confírmalo de nuevo.'
+const CAMBIO = 'Los movimientos del corte cambiaron mientras revisabas. Revisa el resumen actualizado y confírmalo de nuevo.'
 
 function FormularioConteo({ conMotivo, alRegistrar, ocupado, textoBoton, children }) {
   const [porBilletes, setPorBilletes] = useState(false)
@@ -84,7 +84,7 @@ function FormularioConteo({ conMotivo, alRegistrar, ocupado, textoBoton, childre
   )
 }
 
-function Movimientos({ datos, gastos, alAnotar, alQuitar, ocupado }) {
+function Movimientos({ datos, gastos, alAnotar, alQuitar, ocupado, puedeAnotar }) {
   const [abierto, setAbierto] = useState(false)
   const [tipo, setTipo] = useState('retiro')
   const [gasto, setGasto] = useState('')
@@ -102,7 +102,7 @@ function Movimientos({ datos, gastos, alAnotar, alQuitar, ocupado }) {
     }
     setError('')
     const listo = await alAnotar({
-      p_tipo: tipo, p_monto: elegido ? null : montoTexto(cantidad),
+      p_tipo_movimiento: tipo, p_monto: elegido ? null : montoTexto(cantidad),
       p_motivo: elegido ? null : motivo.trim(), p_gasto: elegido || null,
     })
     if (listo) { setAbierto(false); setMonto(''); setMotivo(''); setGasto('') }
@@ -111,7 +111,7 @@ function Movimientos({ datos, gastos, alAnotar, alQuitar, ocupado }) {
   return (
     <section className="ce-bloque ce-conteos">
       <h5>1. Entradas y salidas de caja</h5>
-      <p className="ce-nota">Las ventas y las membresías cobradas en recepción ya se toman solas. Anota aquí solo lo demás que entró o salió de la caja en este turno.</p>
+      <p className="ce-nota">Las ventas y las membresías cobradas en recepción ya se toman solas. Anota aquí solo lo demás que entró o salió de la caja en este corte.</p>
       {datos.length > 0 && (
         <ul>
           {datos.map(m => (
@@ -119,14 +119,14 @@ function Movimientos({ datos, gastos, alAnotar, alQuitar, ocupado }) {
               <div><strong>{TIPOS_MOVIMIENTO[m.tipo]}</strong><b>{m.direccion === 'entrada' ? '+' : '−'} {moneda(m.monto)}</b></div>
               <p>{m.motivo}</p>
               <div><small>{m.autor || 'Sin nombre'} · {momento(m.creado_en)}</small>
-                <button type="button" className="ce-enlace" disabled={ocupado} onClick={() => alQuitar(m.id)}
-                  aria-label={`Quitar ${TIPOS_MOVIMIENTO[m.tipo]} de ${moneda(m.monto)}`}>Quitar</button></div>
+                {puedeAnotar && <button type="button" className="ce-enlace" disabled={ocupado} onClick={() => alQuitar(m.id)}
+                  aria-label={`Quitar ${TIPOS_MOVIMIENTO[m.tipo]} de ${moneda(m.monto)}`}>Quitar</button>}</div>
             </li>
           ))}
         </ul>
       )}
-      {!abierto && <button type="button" className="cancel-button ce-anotar" onClick={() => setAbierto(true)}>Anotar un movimiento</button>}
-      {abierto && (
+      {puedeAnotar && !abierto && <button type="button" className="cancel-button ce-anotar" onClick={() => setAbierto(true)}>Anotar un movimiento</button>}
+      {puedeAnotar && abierto && (
         <form className="ce-formulario" onSubmit={anotar} noValidate>
           <label className="ce-campo">Tipo
             <select value={tipo} onChange={e => { setTipo(e.target.value); setError('') }}>
@@ -212,9 +212,10 @@ function Revision({ situacion, alContar, alConfirmar, ocupado }) {
   )
 }
 
-export default function ConteoEfectivo({ turnoInicial = null, alFase, alPendientes, alTurnoPerdido, alErrorCarga, alCambiar, alVerCierre, revision }) {
+export default function ConteoEfectivo({ corteInicial = null, enConteo = [], alFase, alPendientes, alEmpezar, alSoltar, alErrorCarga, alCambiar, alVerCierre, revision }) {
   const [pendientes, setPendientes] = useState(null)
-  const [turno, setTurno] = useState(turnoInicial)
+  // El corte elegido se guarda como clave «AAAA-MM-DD|tipo».
+  const [clave, setClave] = useState(() => (corteDeClave(corteInicial) ? corteInicial : null))
   const [situacion, setSituacion] = useState(null)
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
@@ -222,11 +223,22 @@ export default function ConteoEfectivo({ turnoInicial = null, alFase, alPendient
   const [vuelta, setVuelta] = useState(0)
   const enCurso = useRef(false)
   const operaciones = useRef({})
+  // Cortes que el servidor no dejó abrir: no se vuelven a elegir solos (evita un ciclo de recargas).
+  const descartados = useRef(new Set())
   const fase = situacion?.fase ?? null
+  const corte = corteDeClave(clave)
+  const datosCorte = corte ? { p_fecha: corte.fecha, p_tipo: corte.tipo } : null
 
-  // Se avisa con el turno de la propia situación: elegir otro turno no cambia lo que se sabe del anterior.
-  const turnoDeSituacion = situacion?.turno?.id ?? null
-  useEffect(() => { alFase(fase, turnoDeSituacion) }, [fase, turnoDeSituacion, alFase])
+  // Se avisa con el corte de la propia situación: elegir otro corte no cambia lo que se sabe del anterior.
+  const claveSituacion = situacion?.corte ? claveCorte(situacion.corte) : null
+  useEffect(() => { alFase(fase, claveSituacion) }, [fase, claveSituacion, alFase])
+  // Un conteo empezado aquí en un corte que ahora no se puede contar (bloqueado o antes de las 15:00) no tendría
+  // botón para cancelarlo y dejaría las ventas ocultas: se suelta. Un conteo ya registrado en el servidor no.
+  const sinPoderContar = Boolean(situacion?.corte) && fase !== 'contado'
+    && (!situacion.puede_contar || faltaParaLas15(situacion.corte))
+  useEffect(() => {
+    if (sinPoderContar && enConteo.includes(claveSituacion)) alSoltar(claveSituacion)
+  }, [sinPoderContar, claveSituacion, enConteo, alSoltar])
 
   useEffect(() => {
     let activa = true
@@ -236,7 +248,8 @@ export default function ConteoEfectivo({ turnoInicial = null, alFase, alPendient
         const lista = pendientesDesdeCorte(todos)
         setPendientes(lista)
         alPendientes(lista)
-        setTurno(actual => actual ?? lista[0]?.id ?? null)
+        const primero = lista.map(claveCorte).find(c => !descartados.current.has(c))
+        setClave(actual => actual ?? primero ?? null)
       })
       .catch(fallo => {
         if (!activa) return
@@ -248,17 +261,19 @@ export default function ConteoEfectivo({ turnoInicial = null, alFase, alPendient
   }, [revision, vuelta, alPendientes, alErrorCarga])
 
   useEffect(() => {
-    if (!turno) return undefined
+    if (!clave) return undefined
+    const { fecha, tipo } = corteDeClave(clave)
     let activa = true
-    llamar('cierre_efectivo_estado', { p_turno: turno })
+    llamar('cierre_efectivo_estado', { p_fecha: fecha, p_tipo: tipo })
       .then(datos => { if (activa) setSituacion(datos) })
       .catch(fallo => {
         if (!activa) return
-        if (fallo.deRegla && fallo.message === 'No se encontró el turno.') {
-          // El turno guardado ya no existe: se olvida y se vuelve a la lista de pendientes (el primero).
-          alTurnoPerdido(turno)
-          setTurno(null)
-          setAviso('El turno que se estaba contando ya no existe. Se muestra la lista de pendientes.')
+        if (fallo.deRegla) {
+          // El corte guardado ya no se puede abrir: se olvida y se vuelve a la lista de pendientes (el primero).
+          descartados.current.add(clave)
+          alSoltar(clave)
+          setClave(null)
+          setAviso(`${fallo.message} Se muestra la lista de pendientes.`)
           setVuelta(v => v + 1)
           return
         }
@@ -266,10 +281,10 @@ export default function ConteoEfectivo({ turnoInicial = null, alFase, alPendient
         alErrorCarga()
       })
     return () => { activa = false }
-  }, [turno, vuelta, alTurnoPerdido, alErrorCarga])
+  }, [clave, vuelta, alSoltar, alErrorCarga])
 
-  function elegir(id) {
-    setTurno(id)
+  function elegir(nueva) {
+    setClave(nueva)
     setSituacion(null)
     setError('')
     setAviso('')
@@ -277,24 +292,25 @@ export default function ConteoEfectivo({ turnoInicial = null, alFase, alPendient
 
   // La misma acción con los mismos datos repite su número de operación: así un reintento no se duplica.
   async function ejecutar(nombre, datos, conOperacion = true) {
-    if (enCurso.current) return null
+    if (enCurso.current || !datosCorte) return null
     enCurso.current = true
     setOcupado(true)
     setError('')
     setAviso('')
-    const clave = JSON.stringify([nombre, datos])
-    if (conOperacion) operaciones.current[clave] ??= crypto.randomUUID()
+    const completos = { ...datosCorte, ...datos }
+    const llave = JSON.stringify([nombre, completos])
+    if (conOperacion) operaciones.current[llave] ??= crypto.randomUUID()
     try {
-      const respuesta = await llamar(nombre, conOperacion ? { p_operacion: operaciones.current[clave], ...datos } : datos)
-      delete operaciones.current[clave]
+      const respuesta = await llamar(nombre, conOperacion ? { p_operacion: operaciones.current[llave], ...completos } : completos)
+      delete operaciones.current[llave]
       setSituacion(anterior => ({ ...anterior, ...respuesta }))
       if (respuesta.cambio) setAviso(CAMBIO)
       return respuesta
     } catch (fallo) {
       setError(fallo.message)
       if (fallo.deRegla) {
-        delete operaciones.current[clave]
-        llamar('cierre_efectivo_estado', { p_turno: turno }).then(setSituacion).catch(() => {})
+        delete operaciones.current[llave]
+        llamar('cierre_efectivo_estado', datosCorte).then(setSituacion).catch(() => {})
       }
       return null
     } finally {
@@ -304,66 +320,87 @@ export default function ConteoEfectivo({ turnoInicial = null, alFase, alPendient
   }
 
   async function confirmar(datos) {
-    const respuesta = await ejecutar('cierre_efectivo_confirmar', { p_turno: turno, ...datos })
+    const respuesta = await ejecutar('cierre_efectivo_confirmar', datos)
     if (respuesta?.fase === 'cerrado') alCambiar()
   }
   async function cancelarCorreccion() {
-    if (await ejecutar('cierre_efectivo_cancelar_correccion', { p_turno: turno }, false)) alCambiar()
+    if (await ejecutar('cierre_efectivo_cancelar_correccion', {}, false)) {
+      alSoltar(clave)
+      alCambiar()
+    }
   }
 
-  const contar = datos => ejecutar('cierre_efectivo_contar', { p_turno: turno, ...datos })
+  const contar = datos => ejecutar('cierre_efectivo_contar', datos)
   const reintentar = () => { setError(''); setVuelta(v => v + 1) }
   const lista = pendientes || []
-  const opciones = situacion && !lista.some(p => p.id === turno) ? [situacion.turno, ...lista] : lista
-  const siguiente = lista.find(p => p.id !== turno)
+  const opciones = situacion?.corte && !lista.some(p => claveCorte(p) === clave) ? [situacion.corte, ...lista] : lista
+  const siguiente = lista.find(p => claveCorte(p) !== clave)
+  const contando = enConteo.includes(clave)
+  const periodo = situacion?.corte && fase !== 'cerrado' ? periodoTexto(situacion.corte.desde, situacion.corte.hasta) : ''
 
   return (
     <div className="ce-flujo">
-      {pendientes && !opciones.length && !turno && <p>No hay turnos cerrados pendientes de cierre de efectivo.</p>}
+      {pendientes && !opciones.length && !clave && <p>No hay cortes pendientes de cierre de efectivo.</p>}
       {opciones.length > 0 && (
-        <label className="ce-campo ce-turno">Turno
-          <select value={turno ?? ''} disabled={ocupado} onChange={e => elegir(Number(e.target.value))}>
-            {opciones.map(p => (
-              <option key={p.id} value={p.id}>{nombreTurno(p)}{p.id === turno && fase === 'cerrado' ? ' · cierre guardado' : p.correccion ? ' · en corrección' : p.contado ? ' · ya contado' : ''}</option>
-            ))}
+        <label className="ce-campo ce-turno">Corte
+          <select value={clave ?? ''} disabled={ocupado || (contando && fase === 'por_contar')} onChange={e => elegir(e.target.value)}>
+            {opciones.map(p => {
+              const id = claveCorte(p)
+              return <option key={id} value={id}>{nombreCorte(p)}{id === clave && fase === 'cerrado' ? ' · cierre guardado' : p.correccion ? ' · en corrección' : p.contado ? ' · ya contado' : ''}</option>
+            })}
           </select>
-          {fase !== 'cerrado' && lista.length > 1 && <small>{lista.length} turnos pendientes. Primero aparece el más antiguo.</small>}
+          {periodo && <small>{periodo}</small>}
+          {fase !== 'cerrado' && lista.length > 1 && <small>{lista.length} cortes pendientes. Primero aparece el más antiguo.</small>}
         </label>
       )}
       {error && <p className="ce-error" role="alert">{error}{(!situacion || !pendientes) && <button type="button" className="ce-enlace" onClick={reintentar}>Reintentar</button>}</p>}
       {aviso && <p className="ce-aviso-cambio" role="alert">{aviso}</p>}
-      {!situacion && !error && (turno || !pendientes) && <p role="status">Cargando turno…</p>}
+      {!situacion && !error && (clave || !pendientes) && <p role="status">Cargando corte…</p>}
 
       {situacion?.correccion && fase !== 'cerrado' && (
         <p className="ce-nota">Estás corrigiendo un cierre ya confirmado. El original se conserva. Motivo: {situacion.correccion.motivo}</p>
       )}
-      {situacion?.turno?.reabierto && !situacion.correccion && fase !== 'cerrado' && (
-        <p className="ce-nota">Este turno se reabrió después de un cierre de efectivo. Cuenta de nuevo todo el efectivo del turno; el cierre anterior se conserva.</p>
-      )}
-      {fase === 'abierto' && <p>Este turno sigue abierto. Ciérralo en Asistencia antes de contar el efectivo.</p>}
+      {fase === 'omitido' && <p className="ce-nota">{situacion.bloqueo || 'Este corte se saltó: su dinero se contó en el corte siguiente.'}</p>}
+      {fase === 'por_contar' && !situacion.puede_anotar && situacion.bloqueo && <p className="ce-nota">{situacion.bloqueo}</p>}
 
       {fase === 'por_contar' && (
         <>
-          <Movimientos datos={situacion.movimientos} gastos={situacion.gastos || []} ocupado={ocupado} key={`m-${turno}`}
-            alAnotar={datos => ejecutar('cierre_efectivo_anotar', { p_turno: turno, ...datos })}
-            alQuitar={id => ejecutar('cierre_efectivo_quitar', { p_turno: turno, p_movimiento: id }, false)} />
+          <Movimientos datos={situacion.movimientos} gastos={situacion.gastos || []} ocupado={ocupado} key={`m-${clave}`} puedeAnotar={situacion.puede_anotar}
+            alAnotar={datos => ejecutar('cierre_efectivo_anotar', datos)}
+            alQuitar={id => ejecutar('cierre_efectivo_quitar', { p_movimiento: id }, false)} />
           <section>
             <h5>2. Contar el efectivo</h5>
-            <FormularioConteo key={`c-${turno}`} ocupado={ocupado} alRegistrar={contar} textoBoton="Registrar conteo">
-              {situacion.correccion && <button type="button" className="cancel-button" disabled={ocupado} onClick={cancelarCorreccion}>Cancelar corrección</button>}
-            </FormularioConteo>
-            <p className="ce-nota">Al registrar el conteo verás si cuadra. Después ya no se pueden cambiar las entradas y salidas de arriba.</p>
+            {!situacion.puede_contar ? (
+              situacion.puede_anotar && situacion.bloqueo && <p className="ce-nota">{situacion.bloqueo}</p>
+            ) : faltaParaLas15(situacion.corte) ? (
+              <p className="ce-nota">El Corte 15:00 se cuenta a partir de las 15:00. Mientras tanto puedes anotar las entradas y salidas.</p>
+            ) : contando ? (
+              <>
+                <FormularioConteo key={`c-${clave}`} ocupado={ocupado} alRegistrar={contar} textoBoton="Registrar conteo">
+                  <button type="button" className="cancel-button" disabled={ocupado} onClick={() => alSoltar(clave)}>Cancelar el conteo</button>
+                </FormularioConteo>
+                <p className="ce-nota">Al registrar el conteo verás si cuadra. Después ya no se pueden cambiar las entradas y salidas de arriba.</p>
+              </>
+            ) : (
+              <>
+                <p className="ce-nota">Al empezar, las ventas se ocultan en esta pantalla hasta que confirmes el cierre.</p>
+                <div className="form-buttons">
+                  {situacion.correccion && <button type="button" className="cancel-button" disabled={ocupado} onClick={cancelarCorreccion}>Cancelar corrección</button>}
+                  <button type="button" className="primary-button" disabled={ocupado} onClick={() => alEmpezar(clave)}>Empezar el conteo</button>
+                </div>
+              </>
+            )}
           </section>
         </>
       )}
-      {fase === 'contado' && <Revision key={turno} situacion={situacion} ocupado={ocupado} alContar={contar} alConfirmar={confirmar} />}
+      {fase === 'contado' && <Revision key={clave} situacion={situacion} ocupado={ocupado} alContar={contar} alConfirmar={confirmar} />}
       {fase === 'cerrado' && (
         <>
           <p className="ce-listo" role="status">Cierre de efectivo guardado.</p>
           <FichaCierre cierre={situacion.cierre} enfocar alAbrir={alVerCierre} />
           {siguiente && (
             <div className="form-buttons">
-              <button type="button" className="primary-button" onClick={() => elegir(siguiente.id)}>Cerrar el siguiente turno</button>
+              <button type="button" className="primary-button" onClick={() => elegir(claveCorte(siguiente))}>Cerrar el siguiente corte</button>
             </div>
           )}
         </>

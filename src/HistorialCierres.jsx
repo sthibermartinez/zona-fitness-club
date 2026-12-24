@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { llamar, momento, fechaCorta } from './montosCierre'
 import DetalleCierre, { EtiquetaResultado, EtiquetaSituacion } from './DetalleCierre'
 
+// Los cierres anteriores al cambio eran por turno: se muestran con esa marca.
+const nombreFila = c => (c.corte_tipo ? c.turno_nombre : `${c.turno_nombre || `Turno ${c.numero}`} · por turno`)
+
 export default function HistorialCierres({ filtro, alQuitarFiltro, abierto, alAbrir, alCorregir, revision, extra }) {
   const [pagina, setPagina] = useState(1)
   const [datos, setDatos] = useState(null)
@@ -12,7 +15,7 @@ export default function HistorialCierres({ filtro, alQuitarFiltro, abierto, alAb
     let activa = true
     llamar('cierre_efectivo_historial', {
       p_pagina: pagina, p_desde: filtro?.desde ?? null, p_hasta: filtro?.hasta ?? null,
-      p_numero: filtro?.numero ?? null, p_persona: filtro?.persona ?? null, p_solo_finales: Boolean(filtro),
+      p_tipo: filtro?.tipo ?? null, p_persona: filtro?.persona ?? null, p_solo_finales: Boolean(filtro),
     })
       .then(respuesta => { if (activa) { setDatos(respuesta); setError('') } })
       .catch(fallo => { if (activa) setError(fallo.message) })
@@ -39,12 +42,12 @@ export default function HistorialCierres({ filtro, alQuitarFiltro, abierto, alAb
         <>
           <div className="table-container ce-tabla" role="region" aria-label="Historial de cierres de efectivo" aria-busy={Boolean(cargando)} tabIndex={0}>
             <table>
-              <thead><tr><th scope="col">Fecha</th><th scope="col">Turno</th><th scope="col">Cerrado por</th><th scope="col">Registrado</th><th scope="col">Resultado</th><th scope="col">Acciones</th></tr></thead>
+              <thead><tr><th scope="col">Fecha</th><th scope="col">Corte</th><th scope="col">Cerrado por</th><th scope="col">Registrado</th><th scope="col">Resultado</th><th scope="col">Acciones</th></tr></thead>
               <tbody>
                 {datos.cierres.map(c => (
                   <tr key={c.id}>
                     <td>{fechaCorta(c.fecha)}</td>
-                    <td>{c.turno_nombre || `Turno ${c.numero}`}</td>
+                    <td>{nombreFila(c)}</td>
                     <td>{c.cerrado_por || 'Sin nombre'}</td>
                     <td><span className="ce-junto">{momento(c.registrado_en)}</span></td>
                     <td>
@@ -56,7 +59,7 @@ export default function HistorialCierres({ filtro, alQuitarFiltro, abierto, alAb
                       </span>
                     </td>
                     <td><button type="button" className="ce-enlace" onClick={() => alAbrir(c.id)}
-                      aria-label={`Ver cierre del ${fechaCorta(c.fecha)}, ${c.turno_nombre || `turno ${c.numero}`}`}>Ver detalle</button></td>
+                      aria-label={`Ver cierre del ${fechaCorta(c.fecha)}, ${nombreFila(c)}`}>Ver detalle</button></td>
                   </tr>
                 ))}
               </tbody>

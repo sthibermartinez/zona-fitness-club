@@ -35,6 +35,27 @@ export const nombreTurno = turno => `${fechaCorta(turno.fecha)} · ${turno.nombr
 export const horaLocal = instante => new Date(instante).toLocaleTimeString('es-GT', { timeZone: ZONA, hour: '2-digit', minute: '2-digit' })
 export const momento = instante => `${new Date(instante).toLocaleDateString('es-GT', { timeZone: ZONA, day: '2-digit', month: '2-digit', year: 'numeric' })}, ${horaLocal(instante)}`
 
+// Decisión del dueño (23 dic 2026): el efectivo se cierra dos veces al día, no por turno.
+export const TIPOS_CORTE = { tarde: 'Corte 15:00', dia: 'Cierre del día' }
+// Un corte se identifica por su fecha y su tipo: «AAAA-MM-DD|tarde».
+export const claveCorte = corte => `${String(corte.fecha).slice(0, 10)}|${corte.tipo}`
+export const corteDeClave = clave => {
+  const [fecha, tipo] = String(clave || '').split('|')
+  return /^\d{4}-\d{2}-\d{2}$/.test(fecha) && TIPOS_CORTE[tipo] ? { fecha, tipo } : null
+}
+// Sirve para los cortes y para los cierres del historial; los del sistema anterior no tienen corte_tipo.
+export function nombreCorte(corte) {
+  const tipo = corte.tipo || corte.corte_tipo
+  if (tipo) return `${fechaCorta(String(corte.fecha).slice(0, 10))} · ${corte.nombre || TIPOS_CORTE[tipo] || tipo}`
+  return `${nombreTurno(corte)} · por turno`
+}
+export const periodoTexto = (desde, hasta) => (desde
+  ? `De ${momento(desde)} a ${hasta ? momento(hasta) : 'ahora'}`
+  : '')
+// Guatemala no cambia de horario (UTC−6): las 15:00 del corte son un instante fijo.
+export const faltaParaLas15 = corte => corte.tipo === 'tarde'
+  && Date.now() < Date.parse(`${String(corte.fecha).slice(0, 10)}T15:00:00-06:00`)
+
 export const TIPOS_MOVIMIENTO = {
   membresia: 'Membresía cobrada en efectivo',
   otro_ingreso: 'Otra entrada de efectivo',
@@ -49,8 +70,8 @@ export const DENOMINACIONES = [
   ['1', 100], ['0.50', 50], ['0.25', 25], ['0.10', 10], ['0.05', 5],
 ]
 
-// Decisión del dueño: el cierre de efectivo empieza el 23 dic 2026. Los turnos cerrados antes no se cuentan,
-// salvo que ya tengan un conteo o una corrección en curso (no se pierde lo empezado). La fecha llega 'AAAA-MM-DD'.
+// Decisión del dueño: el cierre de efectivo empieza el 23 dic 2026. Lo anterior no se cuenta, salvo que ya
+// tenga un conteo o una corrección en curso (no se pierde lo empezado). La fecha llega 'AAAA-MM-DD'.
 export const FECHA_INICIO_CIERRE = '2026-12-23'
 export const pendientesDesdeCorte = lista => (lista || [])
   .filter(p => String(p.fecha).slice(0, 10) >= FECHA_INICIO_CIERRE || p.contado || p.correccion)
