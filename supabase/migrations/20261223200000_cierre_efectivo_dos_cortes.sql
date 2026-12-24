@@ -466,10 +466,10 @@ BEGIN
     END IF;
     FOR v_clave, v_valor IN SELECT e.key, e.value FROM jsonb_each(p_denominaciones) e LOOP
       IF v_clave NOT IN ('200','100','50','20','10','5','1','0.50','0.25','0.10','0.05')
-         OR CASE WHEN jsonb_typeof(v_valor) <> 'number' THEN true
-                 WHEN (v_valor #>> '{}')::numeric <> trunc((v_valor #>> '{}')::numeric) THEN true
-                 WHEN (v_valor #>> '{}')::numeric NOT BETWEEN 0 AND 99999 THEN true
-                 ELSE false END THEN
+         OR (CASE WHEN jsonb_typeof(v_valor) <> 'number' THEN true
+                  WHEN (v_valor #>> '{}')::numeric <> trunc((v_valor #>> '{}')::numeric) THEN true
+                  WHEN (v_valor #>> '{}')::numeric NOT BETWEEN 0 AND 99999 THEN true
+                  ELSE false END) THEN
         RAISE EXCEPTION 'Revisa la cantidad de billetes y monedas.';
       END IF;
       v_total := v_total + v_clave::numeric * (v_valor #>> '{}')::numeric;
