@@ -14,7 +14,7 @@ import { useNotificaciones } from './useNotificaciones'
 import Mediciones from './Mediciones'
 import CorteCaja from './CorteCaja'
 import { CajaAdmin, AperturaCaja } from './CajaDiaria'
-import { cargarReporteMensual, cargarVentasCajaDelMes, resumirAsistencia } from './datosReporteMensual'
+import { cargarReporteMensual, cargarVentasCajaDelMes } from './datosReporteMensual'
 import { useFechaGuatemala } from './useFechaGuatemala'
 import { calcularVencimiento, membresiaVigente, calcularCicloMensual, diaDelMes, sumarMesesCalendario } from './vigenciaMembresia'
 import { Fragment, useState, useEffect, useRef, useCallback } from 'react'
@@ -41,6 +41,7 @@ import VisitasAdmin from './VisitasAdmin'
 import AsistenciaAdmin from './AsistenciaAdmin'
 import GestionEmpleados from './GestionEmpleados'
 import Finanzas from './Finanzas'
+import DashboardMensual from './DashboardMensual'
 import CajaTurno from './CajaTurno'
 import { identificadorACorreo } from './identificadorAcceso'
 // CONFIGURACIÓN DE EMAILJS
@@ -1342,9 +1343,6 @@ const membresiasCajaDelMes = cajaDelMes.reduce((total, venta) => total + sumaMem
 const cajaDelMesAnterior = ventasCaja.filter(venta => !venta.anulada_en && venta.fecha.startsWith(fechaMesAnterior))
 const membresiasCajaMesAnterior = cajaDelMesAnterior.reduce((total, venta) => total + sumaMembresiasEnVentaCaja(venta), 0)
 const asistenciaMes = resultadoCaja?.asistencias || []
-const asistenciaResumen = resumirAsistencia(asistenciaMes)
-const diasAsistenciaMaxima = asistenciaResumen.dias.filter(([, cantidad]) => cantidad === asistenciaResumen.dias[0]?.[1])
-const turnosAsistenciaMaxima = asistenciaResumen.turnos.filter(([, cantidad]) => cantidad === asistenciaResumen.turnos[0]?.[1])
 const ventasPorConcepto = new Map()
 for (const venta of cajaDelMes) {
   for (const linea of venta.ventas_detalle || []) {
@@ -1371,11 +1369,6 @@ const ingresosVentasMesAnterior = registrosVentasMesAnterior.reduce((total, regi
 
 const ingresosMesAnterior = ingresosMembresiasMesAnterior + ingresosVentasMesAnterior
 
-const diferenciaIngresos = ingresosReporte - ingresosMesAnterior
-
-const porcentajeCambio = ingresosMesAnterior > 0
-  ? (diferenciaIngresos / ingresosMesAnterior) * 100
-  : ingresosReporte > 0 ? 100 : 0
 
 const nuevasInscripciones = pagosDelMes.filter(
   pago => pago.modalidad === 'Inscripción inicial'
@@ -1421,61 +1414,6 @@ const ventasDiarias = Array.from({ length: diasDelMes }, (_, indice) => {
   }
 })
 
-const maximoDiario = Math.max(
-  0,
-  ...ventasDiarias.map(dia => dia.ingresos)
-)
-
-const diaMayorIngreso = ventasDiarias.reduce(
-  (mayor, dia) => dia.ingresos > mayor.ingresos ? dia : mayor,
-  { dia: 0, ingresos: 0, cantidad: 0 }
-)
-
-const mayorVentaDiaria = Math.max(0, ...ventasDiarias.map(dia => dia.ingresosVentas))
-const diasMayorVenta = ventasDiarias.filter(dia => mayorVentaDiaria > 0 && dia.ingresosVentas === mayorVentaDiaria)
-const diaMasPagos = ventasDiarias.reduce(
-  (mayor, dia) => dia.cantidad > mayor.cantidad ? dia : mayor,
-  { dia: 0, ingresos: 0, cantidad: 0 }
-)
-
-const ventasSemanales = [1, 2, 3, 4, 5].map(semana => {
-  const inicio = (semana - 1) * 7 + 1
-  const fin = Math.min(semana * 7, diasDelMes)
-
-  const pagosSemana = pagosDelMes.filter(pago => {
-    const fecha = pago.fechaPago || pago.fechaInicio
-    if (!fecha) return false
-
-    const dia = Number(fecha.slice(8, 10))
-    return dia >= inicio && dia <= fin
-  })
-
-  const ingresosMembresiasSemana = pagosSemana.reduce(
-    (total, pago) => total + Number(pago.precio || 0), 0
-  )
-
-  const ingresosVentasSemana = registrosVentasDelMes
-    .filter(registro => {
-      const dia = Number((registro.fecha || '').slice(8, 10))
-      return dia >= inicio && dia <= fin
-    })
-    .reduce((total, registro) => total + registro.total, 0)
-
-  return {
-    semana,
-    inicio,
-    fin,
-    ingresosMembresias: ingresosMembresiasSemana,
-    ingresosVentas: ingresosVentasSemana,
-    ingresos: ingresosMembresiasSemana + ingresosVentasSemana,
-    cantidad: pagosSemana.length
-  }
-}).filter(semana => semana.inicio <= diasDelMes)
-
-const maximoSemanal = Math.max(
-  0,
-  ...ventasSemanales.map(semana => semana.ingresos)
-)
 
 const cobrosConMetodo = [
   ...pagosDelMes.map(pago => ({ metodo: pago.metodoPago, total: Number(pago.precio || 0) })),
@@ -3873,234 +3811,32 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
             : 'Cargando ventas y asistencias del mes…'}</p>
         </div>
       ) :
-      <>
-        <div className="report-heading">
-          <div>
-            <span>Informe generado</span>
-            <h2>{nombreMesReporte.charAt(0).toUpperCase() + nombreMesReporte.slice(1)}</h2>
-          </div>
-          <span className="report-payment-count">
-            {pagosDelMes.length + cajaDelMes.length} cobros registrados
-          </span>
-        </div>
-
-        <div className="report-kpi-grid">
-          <div className="report-kpi">
-            <span>Ingresos totales</span>
-            <h2>Q{ingresosReporte.toFixed(2)}</h2>
-            <small>
-              {diferenciaIngresos >= 0 ? '+' : ''}
-              Q{diferenciaIngresos.toFixed(2)} frente al mes anterior
-            </small>
-            <small>
-              Membresías Q{ingresosMembresiasReporte.toFixed(2)} · Ventas diarias Q{ingresosVentasReporte.toFixed(2)}
-            </small>
-          </div>
-
-          <div className="report-kpi">
-            <span>Cobros registrados</span>
-            <h2>{pagosDelMes.length + cajaDelMes.length}</h2>
-            <small>Pagos de membresía y cobros de caja</small>
-          </div>
-
-          <div className="report-kpi">
-            <span>Nuevas inscripciones</span>
-            <h2>{nuevasInscripciones}</h2>
-            <small>Clientes registrados inicialmente</small>
-          </div>
-
-          <div className="report-kpi">
-            <span>Renovaciones</span>
-            <h2>{renovacionesReporte}</h2>
-            <small>Pagos de renovación</small>
-          </div>
-        </div>
-
-        <div className="content-card report-comparison-card">
-          <div>
-            <h3>Comparación con el mes anterior</h3>
-            <p>
-              Ingresos de {new Date(
-                Number(fechaMesAnterior.slice(0, 4)),
-                Number(fechaMesAnterior.slice(5, 7)) - 1,
-                1
-              ).toLocaleDateString('es-GT', { month: 'long', year: 'numeric' })}
-            </p>
-          </div>
-
-          <div className="report-comparison-values">
-            <strong>Q{ingresosMesAnterior.toFixed(2)}</strong>
-            <span className={
-              diferenciaIngresos > 0
-                ? 'report-positive'
-                : diferenciaIngresos < 0
-                  ? 'report-negative'
-                  : ''
-            }>
-              {diferenciaIngresos > 0 ? '+' : ''}
-              {porcentajeCambio.toFixed(1)}%
-            </span>
-          </div>
-        </div>
-
-        <div className="content-card report-chart-card">
-          <div className="report-card-heading">
-            <div>
-              <h3>Ingresos diarios</h3>
-              <p>Dinero recibido en cada día del mes.</p>
-            </div>
-            <span>En quetzales</span>
-          </div>
-
-          {pagosDelMes.length === 0 && ingresosVentasReporte === 0 ? (
-            <p className="empty">No hay pagos registrados durante este mes.</p>
-          ) : (
-            <>
-              <div className="report-daily-chart">
-                {ventasDiarias.map(dia => (
-                  <div className="report-daily-column" key={dia.dia}>
-                    <div className="report-daily-bar-area">
-                      <div
-                        className={`report-daily-bar ${dia.ingresos === maximoDiario && dia.ingresos > 0 ? 'report-bar-highlight' : ''}`}
-                        style={{
-                          height: `${maximoDiario > 0 ? Math.max(dia.ingresos > 0 ? 4 : 0, (dia.ingresos / maximoDiario) * 100) : 0}%`
-                        }}
-                        title={`${dia.dia}: Q${dia.ingresos.toFixed(2)} · ${dia.cantidad} pagos · Ventas diarias Q${dia.ingresosVentas.toFixed(2)}`}
-                      />
-                    </div>
-                    <span>{dia.dia % 5 === 0 || dia.dia === 1 || dia.dia === diasDelMes ? dia.dia : ''}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="report-chart-legend">
-                <span>Ingresos por día</span>
-                <strong>Máximo: Q{maximoDiario.toFixed(2)}</strong>
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="report-two-columns">
-          <div className="content-card report-chart-card">
-            <div className="report-card-heading">
-              <div>
-                <h3>Ventas por semana</h3>
-                <p>Comparación de ingresos semanales.</p>
-              </div>
-            </div>
-
-            {ventasSemanales.map(semana => (
-              <div className="report-week-row" key={semana.semana}>
-                <div className="report-week-info">
-                  <strong>Semana {semana.semana}</strong>
-                  <span>Días {semana.inicio} al {semana.fin}</span>
-                </div>
-                <div className="report-week-track">
-                  <div
-                    className="report-week-fill"
-                    style={{
-                      width: `${maximoSemanal > 0 ? (semana.ingresos / maximoSemanal) * 100 : 0}%`
-                    }}
-                  />
-                </div>
-                <strong>Q{semana.ingresos.toFixed(2)}</strong>
-              </div>
-            ))}
-          </div>
-
-          <div className="content-card report-chart-card">
-            <div className="report-card-heading">
-              <div>
-                <h3>Métodos de pago</h3>
-                <p>Distribución de los pagos recibidos.</p>
-              </div>
-            </div>
-
-            {metodosPagoReporte.map(metodo => (
-              <div className="report-method-row" key={metodo.nombre}>
-                <div>
-                  <strong>{metodo.nombre}</strong>
-                  <span>{metodo.cantidad} pagos</span>
-                </div>
-                <strong>Q{metodo.ingresos.toFixed(2)}</strong>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="content-card report-highlights">
-          <h3>Datos destacados del mes</h3>
-
-          <div className="report-highlight-grid">
-            <div>
-              <span>Día con más ventas de caja</span>
-              <strong>{diasMayorVenta.map(({ dia }) => formatearFecha(`${mesGenerado}-${String(dia).padStart(2, '0')}`)).join(' · ') || 'Sin registros'}</strong>
-              <small>Q{mayorVentaDiaria.toFixed(2)} por día destacado</small>
-            </div>
-            <div>
-              <span>Día con más ingresos</span>
-              <strong>
-                {diaMayorIngreso.ingresos > 0
-                  ? `Día ${diaMayorIngreso.dia}`
-                  : 'Sin registros'}
-              </strong>
-              <small>Q{diaMayorIngreso.ingresos.toFixed(2)} recibidos</small>
-            </div>
-
-            <div>
-              <span>Día con más cobros</span>
-              <strong>
-                {diaMasPagos.cantidad > 0
-                  ? `Día ${diaMasPagos.dia}`
-                  : 'Sin registros'}
-              </strong>
-              <small>{diaMasPagos.cantidad} cobros registrados</small>
-            </div>
-          </div>
-
-          <div className="report-highlight-grid">
-            <div>
-              <span>Día con más asistencias</span>
-              <strong>{diasAsistenciaMaxima.map(([fecha]) => formatearFecha(fecha)).join(' · ') || 'Sin registros'}</strong>
-              <small>{diasAsistenciaMaxima[0]?.[1] || 0} asistencias por día destacado</small>
-            </div>
-            <div>
-              <span>Turno con más asistencias</span>
-              <strong>{turnosAsistenciaMaxima.map(([numero]) => `Turno ${numero}`).join(' · ') || 'Sin registros'}</strong>
-              <small>{turnosAsistenciaMaxima[0]?.[1] || 0} asistencias por turno destacado</small>
-            </div>
-            <div>
-              <span>Asistencias del mes</span>
-              <strong>{asistenciaMes.length}</strong>
-              <small>Incluye las visitas registradas</small>
-            </div>
-          </div>
-          {asistenciaResumen.turnos.length > 0 && (
-            <div className="table-container">
-              <table>
-                <thead><tr><th>Turno</th><th>Asistencias acumuladas</th></tr></thead>
-                <tbody>{asistenciaResumen.turnos.map(([turno, cantidad]) => <tr key={turno}><td>Turno {turno}</td><td>{cantidad}</td></tr>)}</tbody>
-              </table>
-            </div>
-          )}
-        </div>
-        {registrosVentas.some(registro => registro.fecha?.startsWith(mesGenerado) && diasConCaja.has(registro.fecha)) && (
-          <p className="report-disclaimer">En las fechas con hoja antigua y ventas en caja, el total usa los cobros de caja para evitar duplicados.</p>
-        )}
-        {ventasPorConcepto.size > 0 && (
-          <div className="content-card">
-            <h3>Ventas de caja por artículo</h3>
-            <div className="table-container">
-              <table>
-                <thead><tr><th>Artículo</th><th>Unidades</th><th>Importe</th></tr></thead>
-                <tbody>{[...ventasPorConcepto].sort(([, a], [, b]) => b.total - a.total).map(([nombre, datos]) => (
-                  <tr key={nombre}><td>{nombre}</td><td>{datos.cantidad}</td><td>Q{(datos.total / 100).toFixed(2)}</td></tr>
-                ))}</tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </>
+      <DashboardMensual
+        mesGenerado={mesGenerado}
+        hoy={obtenerFecha()}
+        nombreMes={nombreMesReporte}
+        nombreMesAnterior={new Date(Number(fechaMesAnterior.slice(0, 4)), Number(fechaMesAnterior.slice(5, 7)) - 1, 1).toLocaleDateString('es-GT', { month: 'long', year: 'numeric' })}
+        ventasDiarias={ventasDiarias}
+        registrosAnteriores={[
+          ...pagosMesAnterior.map(pago => ({ fecha: pago.fechaPago || pago.fechaInicio, total: Number(pago.precio || 0), cobros: 1 })),
+          ...registrosVentasMesAnterior.map(registro => ({ fecha: registro.fecha, total: registro.total, cobros: 0 })),
+          ...cajaDelMesAnterior.map(venta => ({ fecha: venta.fecha, total: 0, cobros: 1 })),
+        ]}
+        ingresosReporte={ingresosReporte}
+        ingresosMembresiasReporte={ingresosMembresiasReporte}
+        ingresosVentasReporte={ingresosVentasReporte}
+        ingresosMesAnterior={ingresosMesAnterior}
+        ingresosMembresiasMesAnterior={ingresosMembresiasMesAnterior}
+        ingresosVentasMesAnterior={ingresosVentasMesAnterior}
+        cobros={pagosDelMes.length + cajaDelMes.length}
+        cobrosMesAnterior={pagosMesAnterior.length + cajaDelMesAnterior.length}
+        nuevasInscripciones={nuevasInscripciones}
+        renovacionesReporte={renovacionesReporte}
+        metodosPagoReporte={metodosPagoReporte}
+        asistenciaMes={asistenciaMes}
+        ventasPorConcepto={ventasPorConcepto}
+        mostrarAviso={registrosVentas.some(registro => registro.fecha?.startsWith(mesGenerado) && diasConCaja.has(registro.fecha))}
+      />
     )}
 
     <div id="formulario-reporte-problema">
