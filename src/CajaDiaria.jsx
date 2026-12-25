@@ -432,6 +432,39 @@ export function CajaAdmin() {
   )
 }
 
+export function AperturaCaja() {
+  const [fecha] = useState(hoyGuatemala)
+  const [estado, setEstado] = useState(null)
+  const [error, setError] = useState('')
+
+  const cargar = useCallback(() => llamar('caja_estado', { p_fecha: fecha })
+    .then(datos => { setEstado(datos); setError('') })
+    .catch(fallo => setError(fallo.message)), [fecha])
+  useEffect(() => { cargar() }, [cargar])
+
+  return (
+    <>
+      <div className="section-actions">
+        <div><h2>Apertura</h2><p>Sencillo con el que arranca la caja de hoy, {fechaCorta(fecha)}. Va aparte del efectivo del día.</p></div>
+      </div>
+      <div className="content-card caja-diaria">
+        {error && <AvisoError texto={error} alReintentar={cargar} />}
+        {!estado && !error && <p role="status">Cargando la apertura…</p>}
+        {estado && (estado.cerrada ? (
+          <section className="ce-bloque">
+            <h4>Sencillo inicial</h4>
+            <p className="caja-cifra">{estado.apertura ? moneda(estado.apertura.sencillo) : 'Sin registrar'}</p>
+            <p className="ce-nota">La caja de hoy ya está cerrada; la apertura no se puede modificar.</p>
+          </section>
+        ) : (
+          <AperturaAdmin fecha={fecha} apertura={estado.apertura} alCambiar={cargar}
+            indicacion="Registra el sencillo con el que se abre la caja hoy. Puedes contarlo por billetes y monedas." />
+        ))}
+      </div>
+    </>
+  )
+}
+
 function PestanaCierre({ fecha, setFecha }) {
   const [pendientes, setPendientes] = useState(null)
   const [error, setError] = useState('')
@@ -518,7 +551,7 @@ function DiaCierre({ fecha, alCambiar }) {
   )
 }
 
-function AperturaAdmin({ fecha, apertura, alCambiar }) {
+function AperturaAdmin({ fecha, apertura, alCambiar, indicacion = 'Nadie registró el sencillo de este día. Anótalo si lo conoces; va aparte y no se suma.' }) {
   const [editar, setEditar] = useState(false)
   const [nota, setNota] = useState('')
   const [operacion, renovar] = useOperacion()
@@ -560,7 +593,7 @@ function AperturaAdmin({ fecha, apertura, alCambiar }) {
         </>
       ) : (
         <FormularioDinero etiquetaTotal="Sencillo inicial" textoBoton="Registrar sencillo" alEnviar={registrar}
-          indicacion="Nadie registró el sencillo de este día. Anótalo si lo conoces; va aparte y no se suma." />
+          indicacion={indicacion} />
       )}
     </section>
   )

@@ -1,7 +1,6 @@
 import { corregirApellidosConocidos } from './apellidosConocidos'
 import { normalizarBusqueda } from './busquedaSinTildes'
 import { TareasInicio } from './EntradasPendientes'
-import CierreEfectivo from './CierreEfectivo'
 import FamiliasClientes from './FamiliasClientes'
 import { tipoPaqueteNavidad, precioNavidad, promocionDisponible, registrarPaquete } from './promocionNavidad'
 import {
@@ -14,7 +13,7 @@ import { TarjetaPromocion, Notificaciones } from './ComponentesUI'
 import { useNotificaciones } from './useNotificaciones'
 import Mediciones from './Mediciones'
 import CorteCaja from './CorteCaja'
-import { CajaAdmin } from './CajaDiaria'
+import { CajaAdmin, AperturaCaja } from './CajaDiaria'
 import { cargarReporteMensual, cargarVentasCajaDelMes, resumirAsistencia } from './datosReporteMensual'
 import { useFechaGuatemala } from './useFechaGuatemala'
 import { calcularVencimiento, membresiaVigente, calcularCicloMensual, diaDelMes, sumarMesesCalendario } from './vigenciaMembresia'
@@ -25,7 +24,7 @@ import {
   ChevronRight, ChevronDown, Check, Trash2, X,
   AlertTriangle, Tag, Pencil, RefreshCw, UserX,
   UserCheck, History, MessageCircle, Bell, Settings,
-  Clock, Wallet, Menu, Droplet, Package, Landmark, UserCog, LayoutGrid, Receipt, Vault
+  Clock, Wallet, Menu, Droplet, Package, Landmark, UserCog, LayoutGrid, Receipt, Vault, DoorOpen
 } from 'lucide-react'
 import { BarraInferior, HojaOpciones } from './BarraInferior'
 import {
@@ -637,6 +636,7 @@ const menuPrincipal = [
     { nombre: 'Promociones', icono: Tag },
     { nombre: 'Pagos', icono: CreditCard },
     { nombre: 'Ventas diarias', icono: Wallet },
+    { nombre: 'Apertura', icono: DoorOpen },
     { nombre: 'Corte de caja', icono: Receipt },
     { nombre: 'Cierre de caja', icono: Vault },
     { nombre: 'Asistencia', icono: UserCheck },
@@ -732,7 +732,6 @@ useEffect(() => {
   }
 
  const [seccion, setSeccion] = useState('Inicio')
- const [contandoEfectivo, setContandoEfectivo] = useState(false)
  const [menuMovilAbierto, setMenuMovilAbierto] = useState(false)
  const [hojaMasAbierta, setHojaMasAbierta] = useState(false)
  const cerrarHojaMas = useCallback(() => setHojaMasAbierta(false), [])
@@ -769,15 +768,6 @@ useEffect(() => {
   const [registrosVentas, setRegistrosVentas] = useState([])
   const [ventasCajaMesActual, setVentasCajaMesActual] = useState([])
   const [productosVenta, setProductosVenta] = useState(PRODUCTOS_BASE_VENTAS)
-  const [fechaVenta, setFechaVenta] = useState(obtenerFecha())
-  const [formularioVentas, setFormularioVentas] = useState({ visitas: '0', agua: '0', proteina: '0', creatina: '0', productos: {} })
-  const [mostrarNuevoProducto, setMostrarNuevoProducto] = useState(false)
-  const [productoAEliminar, setProductoAEliminar] = useState(null)
-  const [productoEditando, setProductoEditando] = useState(null)
-  const [modoEdicionCatalogo, setModoEdicionCatalogo] = useState(false)
-  const [formularioProductoEdicion, setFormularioProductoEdicion] = useState({ nombre: '', precio: '' })
-  const [nuevoProducto, setNuevoProducto] = useState({ nombre: '', precio: '' })
-  const [avisoVentas, setAvisoVentas] = useState('')
   const [busqueda, setBusqueda] = useState('')
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const [aviso, setAviso] = useState(null)
@@ -1001,29 +991,6 @@ useEffect(() => {
   const promocionVisibleInicio = promociones.find(promo => esPromocionInscripcion(promo)
     && ['Activa', 'Próximamente'].includes(estadoVigencia(promo, fechaGuatemala())))
 
-  useEffect(() => {
-    const registro = registrosVentas.find(item => item.fecha === fechaVenta)
-    setFormularioVentas(registro ? {
-      visitas: String(registro.visitas ?? 0),
-      agua: String(registro.agua ?? 0),
-      proteina: String(registro.proteina ?? 0),
-      creatina: String(registro.creatina ?? 0),
-      productos: registro.productos || {}
-    } : { visitas: '0', agua: '0', proteina: '0', creatina: '0', productos: {} })
-    setAvisoVentas('')
-  }, [fechaVenta, registrosVentas])
-
-  const productosActivosVenta = productosVenta.filter(producto => producto.activo !== false)
-  const registroVentaSeleccionado = registrosVentas.find(item => item.fecha === fechaVenta)
-  const ingresosVentasDia = registroVentaSeleccionado
-    ? calcularIngresosRegistroVenta({ ...registroVentaSeleccionado, ...formularioVentas })
-    : productosActivosVenta.reduce((total, producto) => {
-    const cantidad = producto.tipo === 'base'
-      ? Number(formularioVentas[producto.clave] || 0)
-      : Number(formularioVentas.productos?.[producto.id] || 0)
-    return total + cantidad * Number(producto.precio || 0)
-  }, 0)
-
   // Ingreso total de un registro de Ventas diarias (cantidad x precio histórico).
   // Usa registro.precios; si el registro es antiguo y no tiene ese precio, usa el catálogo actual.
   function calcularIngresosRegistroVenta(registro) {
@@ -1036,59 +1003,6 @@ useEffect(() => {
       const precio = Number(registro.precios?.[clave] ?? producto.precio ?? 0)
       return suma + (Number.isFinite(cantidad) ? cantidad : 0) * (Number.isFinite(precio) ? precio : 0)
     }, 0)
-  }
-
-  function agregarProductoVenta(evento) {
-    evento.preventDefault()
-    const nombre = nuevoProducto.nombre.trim()
-    const precio = Number(nuevoProducto.precio)
-    if (!nombre || !Number.isFinite(precio) || precio <= 0) return
-    const producto = { id: `producto-${Date.now()}`, nombre, precio }
-    setProductosVenta(actuales => [...actuales, producto])
-    setFormularioVentas(actual => ({ ...actual, productos: { ...actual.productos, [producto.id]: '0' } }))
-    setNuevoProducto({ nombre: '', precio: '' })
-    setMostrarNuevoProducto(false)
-  }
-
-  function abrirEdicionProductoVenta(producto) {
-    setProductoEditando(producto)
-    setFormularioProductoEdicion({ nombre: producto.nombre || '', precio: String(producto.precio ?? '') })
-  }
-
-  function guardarEdicionProductoVenta(evento) {
-    evento.preventDefault()
-    if (!productoEditando) return
-    const nombre = formularioProductoEdicion.nombre.trim()
-    const precio = Number(formularioProductoEdicion.precio)
-    if (!nombre || !Number.isFinite(precio) || precio <= 0) return
-
-    // Antes de cambiar precios, fijamos los precios actuales en registros antiguos
-    // que todavía no tenían una copia histórica de su catálogo.
-    setRegistrosVentas(actuales => actuales.map(registro => registro.precios ? registro : ({
-      ...registro,
-      precios: Object.fromEntries(productosVenta.map(producto => [
-        producto.tipo === 'base' ? producto.clave : producto.id,
-        Number(producto.precio || 0)
-      ]))
-    })))
-
-    setProductosVenta(actuales => actuales.map(producto =>
-      producto.id === productoEditando.id ? { ...producto, nombre, precio } : producto
-    ))
-    setProductoEditando(null)
-    setModoEdicionCatalogo(false)
-    setAvisoVentas('Producto actualizado correctamente.')
-  }
-
-  function confirmarEliminarProductoVenta() {
-    if (!productoAEliminar) return
-    // Se desactiva en lugar de borrarlo para conservar los importes de ventas históricas.
-    setProductosVenta(actuales => actuales.map(producto =>
-      producto.id === productoAEliminar.id ? { ...producto, activo: false } : producto
-    ))
-    setProductoAEliminar(null)
-    setModoEdicionCatalogo(false)
-    setAvisoVentas('Producto eliminado de la lista de ventas.')
   }
 
   const fichasClientes = clientes.filter(cliente => !cliente.eliminado)
@@ -4387,126 +4301,18 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
         {/* MEDICIONES */}
         {seccion === 'Corte de caja' && puedeUsarCorte && <CorteCaja />}
         {seccion === 'Cierre de caja' && <CajaAdmin />}
+        {seccion === 'Apertura' && <AperturaCaja />}
 
         {seccion === 'Ventas diarias' && (
           <>
             <div className="section-actions">
               <div>
-                <h2>Registro de ventas y visitas</h2>
-                <p>Consulta los cobros del día y administra el catálogo.</p>
-              </div>
-              <button type="button" className="primary-button" onClick={() => setMostrarNuevoProducto(!mostrarNuevoProducto)}>
-                <Plus size={17} /> Agregar producto
-              </button>
-            </div>
-
-            <CajaTurno operador={user.id} administrador SelectorOpcion={SelectorOpcion} ocultarVentas={contandoEfectivo} />
-            <CierreEfectivo alContar={setContandoEfectivo} SelectorMes={SelectorMes} />
-
-            {mostrarNuevoProducto && (
-              <div className="content-card form-card daily-product-form">
-                <h3>Agregar nuevo producto</h3>
-                <p>Define el nombre y el precio de venta. Luego aparecerá en el registro diario.</p>
-                <form onSubmit={agregarProductoVenta}>
-                  <div className="form-grid">
-                    <label>Nombre del producto
-                      <input value={nuevoProducto.nombre} onChange={e => setNuevoProducto(actual => ({ ...actual, nombre: e.target.value }))} placeholder="Ej. Barra de proteína" required />
-                    </label>
-                    <label>Precio de venta (Q)
-                      <input type="number" min="0.01" step="0.01" value={nuevoProducto.precio} onChange={e => setNuevoProducto(actual => ({ ...actual, precio: e.target.value }))} placeholder="0.00" required />
-                    </label>
-                  </div>
-                  <div className="form-buttons">
-                    <button type="button" className="cancel-button" onClick={() => setMostrarNuevoProducto(false)}>Cancelar</button>
-                    <button type="submit" className="primary-button"><Plus size={16} /> Guardar producto</button>
-                  </div>
-                </form>
-              </div>
-            )}
-
-            <div className="content-card daily-sales-date-card">
-              <label>Fecha del registro
-                <SelectorFecha value={fechaVenta} onChange={setFechaVenta} />
-              </label>
-              <div className="daily-sales-total">
-                <span>Ingresos del día</span>
-                <strong>Q{ingresosVentasDia.toFixed(2)}</strong>
+                <h2>Caja</h2>
+                <p>Cobros del turno e historial de registros.</p>
               </div>
             </div>
 
-            <div className="content-card daily-sales-list-card">
-              <div className="daily-sales-list-heading">
-                <div className="daily-sales-heading-main">
-                  <button
-                    type="button"
-                    className={`daily-sales-catalog-toggle ${modoEdicionCatalogo ? 'is-active' : ''}`}
-                    onClick={() => setModoEdicionCatalogo(actual => !actual)}
-                    aria-pressed={modoEdicionCatalogo}
-                  >
-                    <Pencil size={14} />
-                    {modoEdicionCatalogo ? 'Terminar' : 'Editar'}
-                  </button>
-                  <div>
-                    <h3>Detalle de ventas</h3>
-                    <p>{modoEdicionCatalogo ? 'Selecciona un producto para cambiar su nombre, precio o eliminarlo.' : 'Consulta el catálogo y las cantidades históricas de la fecha elegida.'}</p>
-                  </div>
-                </div>
-                <span>Importe</span>
-              </div>
-
-              <div className="daily-sales-list">
-                {productosVenta.filter(producto => {
-                  if (producto.activo !== false || modoEdicionCatalogo) return true
-                  const cantidadGuardada = producto.tipo === 'base'
-                    ? registroVentaSeleccionado?.[producto.clave]
-                    : registroVentaSeleccionado?.productos?.[producto.id]
-                  return Number(cantidadGuardada || 0) > 0
-                }).map(producto => {
-                  const clavePrecio = producto.tipo === 'base' ? producto.clave : producto.id
-                  return {
-                    key: producto.tipo === 'base' ? producto.clave : `producto-${producto.id}`,
-                    productoId: producto.id,
-                    clave: producto.clave,
-                    nombre: producto.nombre,
-                    detalle: producto.activo === false ? 'Fuera del catálogo' : producto.detalle || 'Producto adicional',
-                    precio: Number(registroVentaSeleccionado?.precios?.[clavePrecio] ?? producto.precio ?? 0),
-                    icono: producto.icono === 'Users' ? Users : Package,
-                    tipo: producto.tipo === 'base' ? 'base' : 'producto',
-                    activo: producto.activo !== false
-                  }
-                })
-                  .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }))
-                  .map(item => {
-                    const Icono = item.icono
-                    const cantidadActual = item.tipo === 'base'
-                      ? formularioVentas[item.clave]
-                      : (formularioVentas.productos?.[item.productoId] ?? '0')
-                    const cantidad = Number(cantidadActual || 0)
-                    return (
-                      <div className={`daily-sales-row ${modoEdicionCatalogo ? "catalog-editing" : ""}`} key={item.key}>
-                        <div className="daily-sales-row-product">
-                          <span className="daily-sales-icon"><Icono size={19} /></span>
-                          <div><strong>{item.nombre}</strong><small>{(item.detalle)} · Q{item.precio.toFixed(2)} c/u</small></div>
-                        </div>
-                        <label className="daily-sales-quantity">
-                          <span>Cantidad</span>
-                          <input type="number" min="0" step="1" inputMode="numeric" value={cantidadActual} readOnly />
-                        </label>
-                        <strong className="daily-sales-row-total">Q{(cantidad * item.precio).toFixed(2)}</strong>
-                        {modoEdicionCatalogo && item.activo && (
-                          <button
-                            type="button"
-                            className="daily-sales-edit-product"
-                            onClick={() => abrirEdicionProductoVenta(productosVenta.find(producto => producto.id === item.productoId))}
-                          >
-                            <Pencil size={14} /> Editar
-                          </button>
-                        )}
-                      </div>
-                    )
-                  })}
-              </div>
-            </div>
+            <CajaTurno operador={user.id} administrador SelectorOpcion={SelectorOpcion} />
 
             <div className="content-card">
               <h3>Historial de registros</h3>
@@ -4530,52 +4336,6 @@ onClick={cambiarTema}      title={modoOscuro ? 'Activar modo claro' : 'Activar m
                 </div>
               )}
             </div>
-
-            {productoEditando && (
-              <div className="modal-overlay" onClick={() => setProductoEditando(null)}>
-                <div className="confirmation-modal product-edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-product-title" onClick={evento => evento.stopPropagation()}>
-                  <button type="button" className="modal-close" aria-label="Cerrar" onClick={() => setProductoEditando(null)}><X size={18} /></button>
-                  <span className="modal-icon"><Pencil size={24} /></span>
-                  <h2 id="edit-product-title">Editar producto</h2>
-                  <p className="modal-description">Modifica el nombre o el precio. Los cambios se aplicarán a los próximos registros.</p>
-                  <form onSubmit={guardarEdicionProductoVenta}>
-                    <div className="form-grid">
-                      <label>Nombre del producto
-                        <input value={formularioProductoEdicion.nombre} onChange={e => setFormularioProductoEdicion(actual => ({ ...actual, nombre: e.target.value }))} required />
-                      </label>
-                      <label>Precio de venta (Q)
-                        <input type="number" min="0.01" step="0.01" value={formularioProductoEdicion.precio} onChange={e => setFormularioProductoEdicion(actual => ({ ...actual, precio: e.target.value }))} required />
-                      </label>
-                    </div>
-                    <div className="modal-actions product-edit-actions">
-                      <button type="button" className="modal-delete-button" onClick={() => { setProductoAEliminar(productoEditando); setProductoEditando(null) }}><Trash2 size={15} /> Eliminar</button>
-                      <button type="button" className="modal-cancel-button" onClick={() => setProductoEditando(null)}>Cancelar</button>
-                      <button type="submit" className="modal-primary-button"><Check size={15} /> Guardar cambios</button>
-                    </div>
-                  </form>
-                </div>
-              </div>
-            )}
-
-            {productoAEliminar && (
-              <div className="modal-overlay" onClick={() => setProductoAEliminar(null)}>
-                <div className="confirmation-modal" role="dialog" aria-modal="true" aria-labelledby="delete-product-title" onClick={evento => evento.stopPropagation()}>
-                  <button type="button" className="modal-close" aria-label="Cerrar" onClick={() => setProductoAEliminar(null)}><X size={18} /></button>
-                  <span className="modal-icon modal-icon-danger"><Trash2 size={25} /></span>
-                  <h2 id="delete-product-title">¿Eliminar este producto?</h2>
-                  <p className="modal-description">Ya no aparecerá en los registros de ventas nuevos. Los registros anteriores conservarán sus importes.</p>
-                  <div className="modal-client-info">
-                    <span>Producto seleccionado</span>
-                    <strong>{(productoAEliminar.nombre)}</strong>
-                    <small>Q{Number(productoAEliminar.precio || 0).toFixed(2)} por unidad</small>
-                  </div>
-                  <div className="modal-actions">
-                    <button type="button" className="modal-cancel-button" onClick={() => setProductoAEliminar(null)}>Cancelar</button>
-                    <button type="button" className="modal-delete-button" onClick={confirmarEliminarProductoVenta}><Trash2 size={16} /> Sí, eliminar</button>
-                  </div>
-                </div>
-              </div>
-            )}
           </>
         )}
 

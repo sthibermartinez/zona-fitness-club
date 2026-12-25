@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Copy, MessageCircle } from 'lucide-react'
 import { supabase } from './supabase'
+import { centavos, llamar, montoTexto } from './montosCierre'
 
 const campos = [
   { id: 'sencillo', etiqueta: 'Sencillo que dejé', mensaje: 'Sencillo' },
@@ -159,7 +160,19 @@ export default function CorteCaja() {
       setMontos(vacio)
       const enlace = enlaceWhatsApp(respuesta.data)
       setEnlaceGuardado(enlace)
-      setEstado('Corte guardado. Elige el grupo en WhatsApp y pulsa Enviar.')
+      let avisoCierre = ''
+      const retirado = centavos(Number(respuesta.data.retirado).toFixed(2))
+      if (retirado > 0) {
+        try {
+          await llamar('caja_registrar_movimiento', {
+            p_fecha: null, p_tipo: 'deposito', p_monto: montoTexto(retirado),
+            p_descripcion: 'Corte de caja: efectivo retirado', p_operacion: registro.id
+          })
+        } catch (fallo) {
+          avisoCierre = ` No se anotó en el cierre de caja${fallo.deRegla ? ` (${fallo.message})` : ''}: avisa a Administración.`
+        }
+      }
+      setEstado(`Corte guardado.${avisoCierre} Elige el grupo en WhatsApp y pulsa Enviar.`)
       if (ventana && !ventana.closed) {
         try { ventana.location.replace(enlace) } catch { ventana.close() }
       }
@@ -174,7 +187,7 @@ export default function CorteCaja() {
 
   return <>
     <div className="section-actions">
-      <div><h2>Corte de caja</h2><p>Registra los montos en quetzales. La meta de sencillo es Q200.</p></div>
+      <div><h2>Corte de caja</h2><p>Registra los montos en quetzales. La meta de sencillo es Q200. Lo que saques se anota como depósito en el cierre de caja del día.</p></div>
     </div>
     <div className="content-card form-card">
       <form onSubmit={guardar}>

@@ -244,41 +244,7 @@ function HistorialCaja({ revision, soloUltima, turnoFiltro, turnos }) {
   </div>
 }
 
-function HistorialVentasFelynx({ revision }) {
-  const [ventas,setVentas]=useState([])
-  const [error,setError]=useState('')
-  const [carga,setCarga]=useState(0)
-  useEffect(()=>{
-    let vigente=true
-    const fecha=fechaCaja()
-    supabase.rpc('felynx_ventas_caja_admin',{p_fecha:fecha}).then(({data,error})=>{
-      if(!vigente)return
-      setError(error?'No se pudieron consultar las ventas de Felynx.':'')
-      setVentas(data||[])
-    })
-    return ()=>{vigente=false}
-  },[revision,carga])
-  useEffect(()=>{const timer=window.setInterval(()=>setCarga(n=>n+1),30000);return ()=>window.clearInterval(timer)},[])
-  return <section className="caja-historial felynx-caja">
-    <div className="caja-hoja-titulo"><div><h3>Ventas Felynx</h3><p>{fechaCaja().split('-').reverse().join('/')} · Separadas de caja del gimnasio</p></div>
-      <button type="button" className="cancel-button" onClick={()=>setCarga(n=>n+1)}>Actualizar</button></div>
-    <p>Estos importes no se suman al total cobrado ni a los reportes financieros de Zona Fitness Club.</p>
-    {error&&<p role="alert">{error}</p>}
-    {ventas.length===0?<p>Aún no hay ventas Felynx hoy.</p>:<div className="table-container caja-tabla" role="region" aria-label="Ventas Felynx del día" tabIndex={0}>
-      <table><thead><tr><th>Hora</th><th>Origen / pedido</th><th>Producto</th><th>Método</th><th>Instructor</th><th>Importe Felynx</th></tr></thead><tbody>
-        {ventas.map(v=><tr key={v.id}><td>{horaVenta(v.fecha)}</td><td>{v.origen}{v.numero_pedido&&<><br/><strong>{v.numero_pedido}</strong><br/><small>{v.estado}</small></>}</td><td><ul className="caja-articulos">{(v.items||[]).map((i,n)=><li key={n}>{i.cantidad} × {i.nombre}{i.talla&&` · Talla ${i.talla}`}{i.color&&` · ${i.color}`} · {dinero(i.precio)}</li>)}</ul></td><td>{v.metodo_pago}</td><td>{v.instructor}</td><td><strong>{dinero(v.total)}</strong></td></tr>)}
-      </tbody></table></div>}
-  </section>
-}
-
-// Por qué el cierre de efectivo oculta las ventas (ocultarVentas trae la clave; true equivale a «contando»).
-const MOTIVO_OCULTA = {
-  contando: 'mientras cuentas el efectivo, hasta confirmar el cierre.',
-  revisando: 'mientras se revisa si hay un cierre de efectivo pendiente.',
-  error: 'porque no se pudo revisar el cierre de efectivo. Reintenta en «Cierre de efectivo».',
-}
-
-export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, administrador = false, SelectorOpcion, ocultarVentas = false }) {
+export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, administrador = false, SelectorOpcion }) {
   const [catalogo, setCatalogo] = useState([])
   const [turnos, setTurnos] = useState([])
   const [turnoElegido, setTurnoElegido] = useState('')
@@ -524,12 +490,7 @@ export default function CajaTurno({ operador, turnoId, solicitud, alCobrar, admi
         </button>
       </div>
     </form>
-    {ocultarVentas
-      ? <div className="caja-historial"><div className="caja-hoja-titulo"><div><h3>Hoja de caja</h3><p>Oculta {MOTIVO_OCULTA[ocultarVentas] || MOTIVO_OCULTA.contando}</p></div></div></div>
-      : <HistorialCaja revision={revision} soloUltima={!administrador} turnoFiltro={turnoSeleccionado ? turnoElegido : ''} turnos={opcionesTurno} />}
-    {administrador && (ocultarVentas
-      ? <section className="caja-historial felynx-caja"><div className="caja-hoja-titulo"><div><h3>Ventas Felynx</h3><p>Ocultas {MOTIVO_OCULTA[ocultarVentas] || MOTIVO_OCULTA.contando}</p></div></div></section>
-      : <HistorialVentasFelynx revision={revision} />)}
+    <HistorialCaja revision={revision} soloUltima={!administrador} turnoFiltro={turnoSeleccionado ? turnoElegido : ''} turnos={opcionesTurno} />
     </section>
     </div>}
   </>
